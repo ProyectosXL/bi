@@ -49,7 +49,7 @@ class VelocidadVentasDB
     private const TOP_NEGATIVO = 50;
 
     /** Columnas de texto: no se convierten a número aunque "parezcan" numéricas. */
-    private const COLS_TEXTO = ['modelo', 'descripcion', 'color', 'sucursal', 'rubro', 'categoria', 'linea'];
+    private const COLS_TEXTO = ['modelo', 'descripcion', 'color', 'sucursal', 'rubro', 'categoria', 'padre', 'linea'];
 
     private $conexion;
     private $conns = [];
@@ -209,6 +209,14 @@ class VelocidadVentasDB
         $colores = array_keys($colores);
         sort($rubros);
         sort($colores);
+
+        // Categoría padre (agrupa BANDOLERA CHICA / GRANDE / MINI en BANDOLERA, etc.).
+        $padres = $this->getMapaCategoriaPadre();
+        foreach ($categorias as $k => $c) {
+            $kr = strtoupper($c['rubro'] . '|' . $c['categoria']);
+            $kc = strtoupper('|' . $c['categoria']);
+            $categorias[$k]['padre'] = $padres[$kr] ?? $padres[$kc] ?? $c['categoria'];
+        }
         $categorias = array_values($categorias);
         usort($categorias, function ($a, $b) {
             return strcmp((string)$a['categoria'], (string)$b['categoria']);
@@ -311,6 +319,40 @@ class VelocidadVentasDB
             " . $select;
 
         return $this->query($conn, $sql, $w['params']);
+    }
+
+    /**
+     * Mapa categoría → categoría padre, desde el maestro de artículos
+     * (XL-LAKERBIS / LOCALES_LAKERS.dbo.SOF_T_MAESTRO_ARTICULOS_RUBRO_CATEGORIA, columna CATEGORIA_PADRE).
+     * Claves: 'RUBRO|CATEGORIA' y, como respaldo sin rubro, '|CATEGORIA'. Si una categoría tiene más de un
+     * padre en el maestro, gana el que tiene más artículos. Uruguay usa el mismo mapa (su maestro no tiene la columna).
+     * Si el maestro no responde, devuelve [] y el filtro queda por categoría, sin agrupar.
+     */
+    private function getMapaCategoriaPadre(): array
+    {
+        try {
+            $rows = $this->query($this->conn('locales'),
+                "WITH m AS (
+                    SELECT LTRIM(RTRIM(RUBRO)) AS rubro, LTRIM(RTRIM(CATEGORIA)) AS categoria,
+                           LTRIM(RTRIM(CATEGORIA_PADRE)) AS padre, COUNT(*) AS n
+                    FROM dbo.SOF_T_MAESTRO_ARTICULOS_RUBRO_CATEGORIA WITH (NOLOCK)
+                    WHERE CATEGORIA IS NOT NULL AND LTRIM(RTRIM(CATEGORIA)) <> ''
+                      AND CATEGORIA_PADRE IS NOT NULL AND LTRIM(RTRIM(CATEGORIA_PADRE)) <> ''
+                    GROUP BY LTRIM(RTRIM(RUBRO)), LTRIM(RTRIM(CATEGORIA)), LTRIM(RTRIM(CATEGORIA_PADRE))
+                 )
+                 SELECT rubro, categoria, padre, n FROM m ORDER BY n DESC");
+        } catch (Throwable $e) {
+            error_log('VelocidadVentasDB: sin categoría padre: ' . $e->getMessage());
+            return [];
+        }
+        $mapa = [];
+        foreach ($rows as $r) {            // ordenado por n desc: el primero que llega gana
+            $kr = strtoupper($r['rubro'] . '|' . $r['categoria']);
+            $kc = strtoupper('|' . $r['categoria']);
+            $mapa[$kr] = $mapa[$kr] ?? $r['padre'];
+            $mapa[$kc] = $mapa[$kc] ?? $r['padre'];
+        }
+        return $mapa;
     }
 
     /** true si la tabla tiene la columna (para convivir con tablas que aún no tienen columnas nuevas del ETL). */

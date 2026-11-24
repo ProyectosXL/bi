@@ -77,7 +77,7 @@ const VelocidadVentas = (() => {
         overlay: $('vv-overlay'), tableWrap: $('vv-table-wrap'),
         podium: $('vv-podium'), legend: $('vv-legend'),
         kModelos: $('k-modelos'), kModelosFoot: $('k-modelos-foot'), kVta15: $('k-vta15'), kVta15Foot: $('k-vta15-foot'),
-        kPct15: $('k-pct15'), kPct15Foot: $('k-pct15-foot'), kDias: $('k-dias'),
+        kPct15: $('k-pct15'), kPct15Foot: $('k-pct15-foot'), kDias: $('k-dias'), kWin: $('k-win'),
         kSembar: $('k-sembar'), kSemchips: $('k-semchips'),
         viz: $('vv-viz'), vizImg: $('vv-viz-img'), vizEmpty: $('vv-viz-empty'),
         modal: $('vv-modal'), mViewer: $('vv-modal-viewer'), mImg: $('vv-modal-img'),
@@ -96,6 +96,8 @@ const VelocidadVentas = (() => {
         lists: {},               // listas de filtros por origen (cache en memoria)
         lineas: new Set(),       // líneas elegidas (vacío = todas), igual que el segmentador de Power BI
         rankReq: 0,
+        win: 15,                 // ventana de la card Venta / ingreso: 15 | 30 | 60
+        fechaDatos: null,        // 'YYYY-MM-DD' de la última carga de la tabla (para saber qué ventanas cerraron)
     };
 
     // ── Utilidades ────────────────────────────────────────────
@@ -200,10 +202,30 @@ const VelocidadVentas = (() => {
 
     // ── Filtros ───────────────────────────────────────────────
 
+    /**
+     * Categoría padre: la tabla abre por tamaño (BANDOLERA, BANDOLERA CHICA, BANDOLERA MINI…).
+     * El padre viene del maestro de artículos (CATEGORIA_PADRE), resuelto en el servidor (filtros.php);
+     * si la categoría no tiene padre cargado, se usa la misma categoría.
+     */
+    const catPadre = (c) => c.padre || c.categoria;
+
+    /** Categorías reales cuyo padre es el elegido (dentro del rubro elegido, si hay). */
+    function categoriasHijas() {
+        const padre = el.fCategoria.value;
+        const l = S.lists[MODES[S.mode].origen];
+        if (!padre || !l) return [];
+        const rubro = el.fRubro.value;
+        const set = new Set();
+        l.categorias.forEach((c) => {
+            if ((!rubro || c.rubro === rubro) && catPadre(c) === padre) set.add(c.categoria);
+        });
+        return set.size ? Array.from(set) : [padre];
+    }
+
     function filtros() {
         return {
             desde: el.fDesde.value, hasta: el.fHasta.value,
-            rubro: el.fRubro.value, categoria: el.fCategoria.value,
+            rubro: el.fRubro.value, categoria: categoriasHijas(),
             color: el.fColor.value, linea: Array.from(S.lineas), modelo: el.fModelo.value.trim(),
         };
     }
@@ -240,7 +262,7 @@ const VelocidadVentas = (() => {
         if (!l) return;
         const rubro = el.fRubro.value;
         const set = new Set();
-        l.categorias.forEach((c) => { if (!rubro || c.rubro === rubro) set.add(c.categoria); });
+        l.categorias.forEach((c) => { if (!rubro || c.rubro === rubro) set.add(catPadre(c)); });
         fillSelect(el.fCategoria, Array.from(set).sort((a, b) => a.localeCompare(b, 'es')), 'Todas');
     }
 
@@ -310,20 +332,66 @@ const VelocidadVentas = (() => {
 
     // ── Indicadores ───────────────────────────────────────────
 
+    /** 'YYYY-MM-DD' + n días (en UTC, sin problemas de horario de verano). */
+    function addDays(ymd, n) {
+        const d = new Date(String(ymd).slice(0, 10) + 'T00:00:00Z');
+        d.setUTCDate(d.getUTCDate() + n);
+        return d.toISOString().slice(0, 10);
+    }
+
+    /**
+     * Card Venta / ingreso con selector de ventana.
+     *  15 → SUM(15_DIAS) / SUM(CANT_PRIMER_INGRESO) sobre toda la selección (igual al Power BI, con semáforo).
+     *  30 / 60 → SUM(N_DIAS) / SUM(CANT_INGRESO_N) solo de los modelos que ya cumplieron N días en locales
+     *  (fecha locales + N ≤ fecha de los datos): si no, los recién llegados bajan el % con ventas parciales.
+     */
+    function renderKpiVentana() {
+        const rows = S.rows;
+        const sin3060 = rows.length > 0 && rows.every((r) => isNull(r.cant_ingreso_30) && isNull(r.cant_ingreso_60));
+        if (sin3060 && S.win !== 15) S.win = 15;
+        el.kWin.querySelectorAll('button[data-win]').forEach((b) => {
+            const w = Number(b.dataset.win);
+            const on = w === S.win;
+            b.classList.toggle('is-on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.disabled = w !== 15 && sin3060;
+            b.title = b.disabled ? 'Sin datos de ingreso a ' + w + ' días para este origen' : '';
+        });
+
+        const NBSP = ' ';
+        if (S.win === 15) {
+            const den = sum(rows, 'cant_primer_ingreso');
+            const p = div(sum(rows, 'vta_15'), den);
+            el.kPct15.innerHTML = p == null ? '—' : semDot(semaforo(p)) + esc(pct(p, 1));
+            el.kPct15Foot.textContent = p == null ? NBSP : 'sobre ' + num(den) + ' u. de primer ingreso';
+            el.kPct15Foot.title = '';
+            return;
+        }
+
+        const n = S.win;
+        // La carga nocturna trae ventas hasta el día anterior: la ventana cerró si INGRESO + N ≤ fecha datos − 1.
+        const corte = addDays(S.fechaDatos || new Date().toISOString().slice(0, 10), -n - 1);
+        const ok = rows.filter((r) => !isNull(r.fecha_ing_locales) && String(r.fecha_ing_locales).slice(0, 10) <= corte);
+        const den = sum(ok, 'cant_ingreso_' + n);
+        const p = div(sum(ok, 'vta_' + n), den);
+        el.kPct15.textContent = p == null ? '—' : pct(p, 1);
+        el.kPct15Foot.textContent = !rows.length ? NBSP
+            : !ok.length ? 'ningún modelo cumplió ' + n + ' días'
+            : 'sobre ' + num(den) + ' u. · ' + num(ok.length) + ' de ' + num(rows.length) + ' modelos con ' + n + ' días';
+        el.kPct15Foot.title = ok.length ? 'Modelos que llegaron a locales hasta el ' + fdate(corte) : '';
+    }
+
     function renderKpis() {
         const rows = S.rows;
         const m = MODES[S.mode];
         const v15 = sum(rows, 'vta_15');
-        const p15 = div(v15, sum(rows, 'cant_primer_ingreso'));          // [% Venta 15 dias] sin filtro de modelo
         const dias = div(sum(rows, 'ingreso_locales'), v15 / 15);        // [Días de stock]  sin filtro de modelo
 
         el.kModelos.textContent = rows.length ? num(rows.length) : '—';
         el.kModelosFoot.textContent = m.foot;
         el.kVta15.textContent = rows.length ? num(v15) : '—';
         el.kVta15Foot.textContent = rows.length ? '30 días: ' + num(sum(rows, 'vta_30')) + ' · 60 días: ' + num(sum(rows, 'vta_60')) : '\u00a0';
-        const s = semaforo(p15);
-        el.kPct15.innerHTML = p15 == null ? '—' : semDot(s) + esc(pct(p15, 1));
-        el.kPct15Foot.textContent = p15 == null ? '\u00a0' : 'sobre ' + num(sum(rows, 'cant_primer_ingreso')) + ' u. de primer ingreso';
+        renderKpiVentana();
         el.kDias.textContent = dias == null ? '—' : num(dias);
 
         const cnt = { g: 0, y: 0, r: 0, n: 0 };
@@ -495,6 +563,7 @@ const VelocidadVentas = (() => {
         try {
             const j = await getJson('ranking', 'ranking.php', rankingParams());
             S.rows = (j.data || []).map((r, i) => Object.assign(r, { _rank: i + 1 }));
+            S.fechaDatos = j.actualizado ? String(j.actualizado).slice(0, 10) : null;
             el.updated.textContent = fmtUpdated(j.actualizado) ||
                 ('consulta de las ' + new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }));
             const shown = renderTable();
@@ -803,6 +872,7 @@ const VelocidadVentas = (() => {
         });
         S.sort = Object.assign({}, m.sort);
         S.sem = null;
+        S.win = 15;
         S.rows = [];
         clearSelection();
         el.stock.hidden = !m.stock;
@@ -852,6 +922,12 @@ const VelocidadVentas = (() => {
         el.podium.addEventListener('click', (ev) => {
             const b = ev.target.closest('.vv-pod');
             if (b) selectModelo(b.dataset.modelo, true);
+        });
+        el.kWin.addEventListener('click', (ev) => {
+            const b = ev.target.closest('button[data-win]');
+            if (!b || b.disabled) return;
+            S.win = Number(b.dataset.win);
+            renderKpiVentana();
         });
         el.kSemchips.addEventListener('click', (ev) => {
             const b = ev.target.closest('.vv-semchip');

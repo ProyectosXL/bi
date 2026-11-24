@@ -239,6 +239,18 @@
     font-size: .74rem; font-weight: 600; color: var(--vv-ink-2);
     text-transform: uppercase; letter-spacing: .05em;
 }
+.vv-kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vv-win { display: inline-flex; border: 1px solid var(--vv-line); border-radius: 999px; overflow: hidden; flex-shrink: 0; }
+.vv-win button {
+    border: 0; background: var(--vv-card); color: var(--vv-ink-2);
+    font: inherit; font-size: .72rem; font-weight: 600; padding: 2px 8px; cursor: pointer;
+    transition: background .15s, color .15s;
+}
+.vv-win button + button { border-left: 1px solid var(--vv-line); }
+.vv-win button:hover:not(:disabled) { background: var(--vv-card-2); }
+.vv-win button.is-on { background: var(--vv-ink-1); color: var(--vv-card); }
+.vv-win button:disabled { opacity: .4; cursor: not-allowed; }
+.vv-win button:focus-visible { outline: 2px solid var(--vv-accent); outline-offset: -2px; }
 .vv-kpi-hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--vv-ink-3); }
 .vv-kpi-value {
     font-family: var(--font-display); font-weight: 700;

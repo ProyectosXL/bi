@@ -136,8 +136,15 @@ $h = function (string $s): string {
             <div class="vv-kpi-value" id="k-vta15">—</div>
             <div class="vv-kpi-foot" id="k-vta15-foot">&nbsp;</div>
         </article>
-        <article class="vv-kpi">
-            <div class="vv-kpi-label">Venta / ingreso 15 días</div>
+        <article class="vv-kpi" title="Unidades vendidas / unidades remitidas a locales propios, sumando todos los modelos de la selección (pondera por unidades, no es un promedio de %).">
+            <div class="vv-kpi-head">
+                <div class="vv-kpi-label">Venta / ingreso</div>
+                <div class="vv-win" id="k-win" role="group" aria-label="Ventana de días">
+                    <button type="button" data-win="15" aria-pressed="true" class="is-on">15 d</button>
+                    <button type="button" data-win="30" aria-pressed="false">30 d</button>
+                    <button type="button" data-win="60" aria-pressed="false">60 d</button>
+                </div>
+            </div>
             <div class="vv-kpi-value" id="k-pct15">—</div>
             <div class="vv-kpi-foot" id="k-pct15-foot">&nbsp;</div>
         </article>

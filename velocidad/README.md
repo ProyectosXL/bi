@@ -19,11 +19,22 @@ Réplica web del informe de Power BI "Velocidad de Ventas" (`T:\Velocidad de Ven
 | Venta / ingreso 30 / 60 días | `SUM(30_DIAS \| 60_DIAS) / SUM(CANT_INGRESO_30 \| CANT_INGRESO_60)` (sin semáforo) |
 | Stock locales / Stock central (01 AR, 82 UY) | `SUM(STOCK_LOCALES)` / `SUM(STOCK_CENTRAL)` |
 
+- **Card Venta / ingreso** (selector 15 · 30 · 60 d): suma de ventas / suma de ingreso de todos los modelos de la
+  selección (pondera por unidades, no es un promedio de %). En 15 d es la medida del informe, con semáforo. En 30 y
+  60 d solo entran los modelos con la ventana cumplida (`INGRESO + N ≤ fecha de carga − 1`), para que los recién
+  llegados no bajen el %; el pie dice cuántos modelos entraron. Sin semáforo (los umbrales son de 15 d).
+  En Uruguay (sin `CANT_INGRESO_30/60`) 30 y 60 quedan deshabilitados.
 - **Semáforo** (medida `[Color KPI % ABC]`, igual en las 3 páginas): rojo ≤ 30 %, amarillo > 30 % y < 40 %, verde ≥ 40 %.
 - **Ranking Negativo**: filtro Top N del visual = los **50 modelos con menos `[15 Dias]`** (empates incluidos,
   por eso puede mostrar más de 50), ordenados por Venta / ingreso 15 días ascendente.
 - **Filtro de visual `[Ingreso central] > 0`**: Argentina y Negativo.
 - Filtros: Fecha → `INGRESO` · Modelo → `COD_ARTICU` · Línea → `NOMBRE` · Rubro / Categoría / Color → columnas homónimas.
+- **Categoría** agrupa por categoría padre (desde 24/11/2026), según la columna `CATEGORIA_PADRE` del maestro
+  `XL-LAKERBIS / LOCALES_LAKERS.dbo.SOF_T_MAESTRO_ARTICULOS_RUBRO_CATEGORIA` (conexión `locales`), por par
+  rubro + categoría (si una categoría tiene más de un padre, gana el de más artículos). `filtros.php` devuelve cada
+  categoría con su `padre`; al elegir uno, el endpoint recibe todas las categorías hijas (`categoria[]=…`, dentro
+  del rubro elegido) y filtra con `IN`. Sin padre cargado, la categoría queda como está. Uruguay usa el mismo mapa.
+  Esto difiere del slicer del Power BI, que abre por tamaño.
 - Indicadores de arriba: las mismas medidas evaluadas sobre todos los modelos de la selección (como una fila de total).
 
 ## Origen de los datos (ETL)
