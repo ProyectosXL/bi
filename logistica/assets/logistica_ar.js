@@ -130,9 +130,11 @@
             'kv-pp-prom'        : ['Promedio por picker', ['Unidades que prepara un picker en un día típico de trabajo.', '= Promedio (unidades por picker y día), solo días con 3 h productivas o más']],
             'kv-pp-u-hora'      : ['Promedio unid./hora', ['Unidades pickeadas por hora productiva registrada en el período (todos los días, sin mínimo de horas).', '= Unidades pickeadas ÷ Horas productivas']],
             'kv-pp-prom-hs'     : ['Promedio tiempo productivo', ['Horas productivas de un picker en un día típico de trabajo.', '= Promedio (horas por picker y día), solo días con 3 h productivas o más']],
-            'kv-dsp-efi'        : ['Eficacia total (incluye demorados)', ['Proporción de comprobantes en término sobre todo el universo: incluye los demorados que todavía no se despacharon.', '= En término ÷ (En término + Fuera de plazo + Demorados)', 'Despachados: por fecha de guía. Demorados (aún sin despachar): por fecha comprometida.', 'Meta: 95%. Verde si se alcanza, rojo por debajo.']],
-            'kv-dsp-dem-dias'   : ['Promedio días pedidos demorados', ['Promedio de días de desvío de los comprobantes demorados y fuera de plazo.', '= Promedio (Fecha comprometida − Fecha de guía)', 'Si todavía no se despachó, se toma la fecha de hoy. Negativo = atraso.']],
-            'kv-dsp-guia-dias'  : ['Promedio días guía vs despacho', ['Promedio de días entre la fecha de guía y la fecha comprometida, sobre los comprobantes despachados.', '= Promedio (Fecha comprometida − Fecha de guía)', 'Negativo = despachado después de lo comprometido.']],
+            'kv-dsp-efi'        : ['Eficacia de despacho', ['De los comprobantes despachados en el período, qué parte salió dentro de la fecha comprometida.', '= En término ÷ (En término + Fuera de plazo)', 'Solo mide lo despachado: un comprobante entra el día de su guía. Los vencidos sin despachar no cuentan; se ven en Planificación.', 'Meta: 95%. Verde si se alcanza, rojo por debajo.']],
+            'kv-dsp-comp'       : ['Comprobantes despachados', ['Comprobantes con fecha de guía dentro del período.', 'Abajo: cuántos salieron después de la fecha comprometida.']],
+            'kv-dsp-atraso'     : ['Atraso promedio fuera de plazo', ['Días promedio de atraso, solo de los comprobantes despachados fuera de plazo.', '= Promedio (Fecha comprometida − Fecha de guía), solo fuera de plazo', 'Negativo = días de atraso.']],
+            'kv-dsp-venc'       : ['Vencidos sin despachar', ['Comprobantes con fecha comprometida en el período que todavía no tienen guía. No entran en la eficacia.', 'Abajo: días promedio desde la fecha comprometida hasta hoy.']],
+            'kv-dsp-guia-dias'  : ['Promedio días guía vs despacho', ['Promedio de días entre la fecha de guía y la fecha comprometida, sobre los comprobantes despachados (en término y fuera de plazo).', '= Promedio (Fecha comprometida − Fecha de guía)', 'Negativo = despachado después de lo comprometido.']],
             'kv-pc-ped'         : ['Pedidos del período', ['Cantidad de pedidos distintos en el rango de fechas y canal seleccionados (incluye todos los estados).', '= Var. % = (Período actual − Año anterior) ÷ Año anterior']],
             'kv-pc-ped-aa'      : ['Pedidos año anterior', ['Pedidos del mismo rango de fechas en el año anterior, para comparación directa.']],
             'kv-pc-var'         : ['Variación absoluta', ['Diferencia en cantidad de pedidos entre el período actual y el año anterior.', '= Pedidos del período − Pedidos año anterior', 'Positivo indica más pedidos que el año anterior.']],
@@ -149,7 +151,6 @@
             'kv-fr-remitos'     : ['Remitos emitidos', ['Mide REMITOS: cantidad de remitos distintos emitidos en el día.', 'Un remito puede llevar artículos de varios pedidos.', 'Abajo: cuántos remitos y unidades no se pudieron vincular a un pedido (sobre todo Dist. Inicial).']],
             'kv-fr-pedidos'     : ['Pedidos con remito en el día', ['Mide PEDIDOS: cuántos pedidos distintos recibieron al menos una unidad en los remitos del día.']],
             'kv-fr-rate'        : ['Fill rate (% de unidades cumplidas)', ['Mide UNIDADES: de todas las unidades que pidieron los pedidos con remito en el día, qué porcentaje ya se remitió.', '= Unidades remitidas a hoy ÷ Unidades pedidas (de los pedidos con remito en el día)', 'Cuenta todo lo remitido del pedido hasta hoy, no solo lo de este día.', 'Meta: 95%.']],
-            'kv-dsp-efi-desp'   : ['Despachado en término', ['De todo lo que se despachó en el período, qué parte salió dentro de la fecha comprometida.', '= En término ÷ (En término + Fuera de plazo)', 'No cuenta los demorados que todavía no se despacharon (esos sí entran en la Eficacia total).', 'Meta: 95%.']],
             'kv-fr-completos'   : ['Pedidos completos', ['Mide PEDIDOS: cuántos de los pedidos con remito en el día ya no tienen ninguna unidad pendiente.', '= % = Pedidos completos ÷ Pedidos con remito en el día']],
             'kv-est-dias'       : ['Antigüedad promedio', ['Días corridos promedio desde la fecha del pedido hasta hoy.', '= Promedio (Hoy − Fecha de pedido)', 'Abajo: el pedido estancado más viejo.']],
         },
@@ -169,14 +170,14 @@
             'chart-prod-picking'    : ['Picking diario', ['Barras azules: unidades pickeadas por día. Línea naranja: promedio de unidades por hora productiva.']],
             'tabla-usuarios-picking': ['Productividad por picker', ['Resumen de unidades, porcentaje del equipo, pico, mediana, horas y promedio por hora para cada picker.']],
             'tabla-picking-ult7'    : ['Últimos 7 días por picker', ['Unidades pickeadas por día y picker en los últimos 7 días con actividad.', 'Las columnas de totales suman unidades y horas del período completo.']],
-            'gauges-despacho-canal' : ['Eficacia de despacho por canal', ['Cada gauge muestra la eficacia de despacho (comprobantes en término / despachados) por canal.', 'La marca negra indica la meta del 95%. Verde ≥ 95%, amarillo ≥ 85%, rojo < 85%.']],
-            'chart-despacho-evol'   : ['Evolución eficacia de despacho', ['Eficacia de despacho mensual: una línea por año (actual vs. anterior).', 'Bandas de color = umbrales: verde ≥ 95%, amarillo 85–95%, rojo < 85%.', 'La línea roja punteada marca la meta del 95%.']],
+            'gauges-despacho-canal' : ['Eficacia de despacho por canal', ['Cada gauge muestra la eficacia de despacho (comprobantes en término / despachados) por canal. Solo cuenta lo despachado en el período.', 'La marca negra indica la meta del 95%. Verde ≥ 95%, amarillo ≥ 85%, rojo < 85%.']],
+            'chart-despacho-evol'   : ['Evolución eficacia de despacho', ['Eficacia de despacho mensual por mes de guía: una línea por año (actual vs. anterior).', 'Cada comprobante entra en el mes en que se despachó; los meses cerrados no cambian.', 'No se muestran los meses con carga incompleta en la base (menos de 300 comprobantes despachados en total): la fuente no tiene datos de sep-2025 a oct-2026.', 'Bandas de color = umbrales: verde ≥ 95%, amarillo 85–95%, rojo < 85%.', 'La línea roja punteada marca la meta del 95%.']],
             'tabla-pend'            : ['Pedidos pendientes', ['Pedidos con unidades pendientes de despacho, filtrables por ventana de entrega: Hoy, Próxima entrega, Próxima entrega +1 día o Todos.']],
             'tabla-plan-demorados'  : ['Pedidos demorados', ['Pedidos pendientes cuya fecha de entrega comprometida ya venció, dentro de los últimos 30 días, ordenados por fecha de entrega.']],
-            'tabla-efi-cliente'     : ['% Eficacia despacho por cliente', ['Eficacia de despacho y desvío promedio de días por cliente, ordenado de menor a mayor eficacia.']],
-            'tabla-efi-pedido'      : ['Eficacia — desglose por pedido', ['Pedidos despachados fuera de plazo, con desvío en días entre fecha de guía y despacho comprometido.']],
-            'tabla-dem-cliente'     : ['Pedidos demorados promedio por cliente', ['Promedio de días de demora y cantidad de pedidos demorados por cliente en el período.']],
-            'tabla-dem-pedido'      : ['Pedidos demorados — desglose por pedido', ['Detalle de pedidos demorados con estado, fecha comprometida y días de demora.']],
+            'tabla-efi-cliente'     : ['% Eficacia despacho por cliente', ['Eficacia de despacho y desvío promedio de días por cliente, sobre lo despachado en el período, ordenado de menor a mayor eficacia.']],
+            'tabla-efi-pedido'      : ['Despachados fuera de plazo — por pedido', ['Pedidos despachados fuera de plazo, con desvío en días entre fecha de guía y despacho comprometido.']],
+            'tabla-dem-cliente'     : ['Vencidos sin despachar por cliente', ['Días promedio desde la fecha comprometida y cantidad de pedidos vencidos sin despachar, por cliente. No entran en la eficacia.']],
+            'tabla-dem-pedido'      : ['Vencidos sin despachar — desglose por pedido', ['Pedidos con fecha comprometida en el período que todavía no se despacharon. No entran en la eficacia.']],
             'chart-pedidos-evol'    : ['Evolución mensual de pedidos', ['Cantidad de pedidos consolidados por mes en los últimos 12 meses.']],
             'tabla-pedidos'         : ['Pedidos consolidados', ['Detalle de pedidos con estado, canal, talón y unidades pedidas, pendientes y remitidas.']],
             'chart-plan-wip'        : ['Pendiente a despachar por día de entrega', ['Cartera pendiente: unidades de pedidos pendientes con fecha de entrega de hoy en adelante, por día. Incluye pedidos que todavía no se empezaron.', '= Pendiente a despachar = Σ Unidades pendientes con fecha de entrega ≥ hoy', 'Muestra hoy y los próximos 10 días hábiles; lo posterior se agrupa en una barra.', 'Vencidas (en el encabezado): pendientes con entrega ya vencida en los últimos 30 días, no incluidas.', 'Lo que está en proceso (WIP) se ve en Prod. Picking.']],
@@ -1485,13 +1486,17 @@
         const data = await apiFetch('despacho', { canal: State.canal, cliente: State.cliente, tipo: State.tipo });
         const k = data.kpis || {};
 
-        $('#kv-dsp-efi').text(fmt.pct(k.EFICACIA_TOTAL, 0));
-        setVar('#kvar-dsp-efi', fmt.varLabel(k.EFICACIA_TOTAL, k.META));
-        $('#kv-dsp-efi-desp').text(k.EFICACIA_DESPACHADOS == null ? '—' : fmt.pct(k.EFICACIA_DESPACHADOS, 0));
-        setVar('#kvar-dsp-efi-desp', k.EFICACIA_DESPACHADOS == null ? { text: '', cls: 'neu' } : fmt.varLabel(k.EFICACIA_DESPACHADOS, k.META));
-        const demD = k.DESVIO_PROM_DEMORADOS, guiaD = k.DESVIO_PROM_GUIA;
-        $('#kv-dsp-dem-dias').text(fmtDias(demD)).css('color', parseFloat(demD) < 0 ? 'var(--neg)' : 'var(--text-1)');
+        // Solo se mide lo despachado (con fecha de guía en el rango)
+        $('#kv-dsp-efi').text(k.EFICACIA == null ? '—' : fmt.pct(k.EFICACIA, 0));
+        setVar('#kvar-dsp-efi', k.EFICACIA == null ? { text: '', cls: 'neu' } : fmt.varLabel(k.EFICACIA, k.META));
+        $('#kv-dsp-comp').text(fmt.num(k.COMP_DESPACHADOS));
+        setVar('#kvar-dsp-comp', { text: k.COMP_DESPACHADOS ? `${fmt.num(k.COMP_FUERA_PLAZO)} fuera de plazo` : '', cls: 'neu' });
+        const atrD = k.ATRASO_PROM_FUERA_PLAZO, guiaD = k.DESVIO_PROM_GUIA;
+        $('#kv-dsp-atraso').text(fmtDias(atrD)).css('color', parseFloat(atrD) < 0 ? 'var(--neg)' : 'var(--text-1)');
         $('#kv-dsp-guia-dias').text(fmtDias(guiaD)).css('color', parseFloat(guiaD) < 0 ? 'var(--neg)' : 'var(--text-1)');
+        // Oculto en la vista (#card-dsp-vencidos): no entra en la eficacia
+        $('#kv-dsp-venc').text(fmt.num(k.COMP_VENCIDOS_SIN_DESP));
+        setVar('#kvar-dsp-venc', { text: k.COMP_VENCIDOS_SIN_DESP ? `${fmtDias(k.DIAS_PROM_VENCIDOS)} prom.` : '', cls: 'neu' });
 
         // Gauges por canal
         destroyGauges(chartsDespCanal);
@@ -2672,11 +2677,11 @@
         'chart-leadtime-hist': 'CON', 'chart-leadtime-evol': 'CON', 'kv-lt-abiertos': 'ALL',
         // Planificación: PENDIENTE = sin ninguna unidad remitida
         'chart-plan-wip': 'SIN', 'tabla-pend': 'SIN', 'tabla-plan-demorados': 'SIN',
-        // Despacho: la eficacia cuenta remitos; los demorados incluyen pedidos sin remito
-        'kv-dsp-efi': 'CON', 'kv-dsp-efi-desp': 'CON', 'kv-dsp-guia-dias': 'CON',
+        // Despacho: solo comprobantes despachados; los vencidos (ocultos) incluyen pedidos sin remito
+        'kv-dsp-efi': 'CON', 'kv-dsp-comp': 'CON', 'kv-dsp-atraso': 'CON', 'kv-dsp-guia-dias': 'CON',
         'gauges-despacho-canal': 'CON', 'chart-despacho-evol': 'CON',
         'tabla-efi-cliente': 'CON', 'tabla-efi-pedido': 'CON',
-        'kv-dsp-dem-dias': 'ALL', 'tabla-dem-cliente': 'ALL', 'tabla-dem-pedido': 'ALL',
+        'kv-dsp-venc': 'ALL', 'tabla-dem-cliente': 'ALL', 'tabla-dem-pedido': 'ALL',
         // Pedidos y Evolución tipo de remisión: todos los estados
         'kv-pc-ped': 'ALL', 'kv-pc-ped-aa': 'ALL', 'kv-pc-var': 'ALL', 'kv-pc-unid-ped': 'ALL',
         'kv-pc-unid-fact': 'ALL', 'chart-pedidos-evol': 'ALL', 'tabla-pedidos': 'ALL',

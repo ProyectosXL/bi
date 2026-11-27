@@ -665,26 +665,26 @@
 
         <div class="kpi-grid" id="kpis-despacho">
             <div class="kpi-card">
-                <div class="kpi-icon" style="background:rgba(37,99,235,.08);color:var(--accent2)"><i class="bi bi-check2-all"></i></div>
+                <div class="kpi-icon" style="background:rgba(22,163,74,.1);color:var(--pos)"><i class="bi bi-calendar2-check"></i></div>
                 <div class="kpi-body">
-                    <div class="kpi-label">Eficacia total (incluye demorados)</div>
+                    <div class="kpi-label">Eficacia de despacho</div>
                     <div class="kpi-value" id="kv-dsp-efi">—</div>
                     <div class="kpi-var semaforo" id="kvar-dsp-efi"></div>
                 </div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-icon" style="background:rgba(22,163,74,.1);color:var(--pos)"><i class="bi bi-calendar2-check"></i></div>
+                <div class="kpi-icon" style="background:rgba(37,99,235,.08);color:var(--accent2)"><i class="bi bi-box-seam"></i></div>
                 <div class="kpi-body">
-                    <div class="kpi-label">Despachado en término</div>
-                    <div class="kpi-value" id="kv-dsp-efi-desp">—</div>
-                    <div class="kpi-var semaforo" id="kvar-dsp-efi-desp"></div>
+                    <div class="kpi-label">Comprobantes despachados</div>
+                    <div class="kpi-value" id="kv-dsp-comp">—</div>
+                    <div class="kpi-var neu" id="kvar-dsp-comp"></div>
                 </div>
             </div>
             <div class="kpi-card">
                 <div class="kpi-icon" style="background:rgba(220,38,38,.08);color:var(--neg)"><i class="bi bi-clock-history"></i></div>
                 <div class="kpi-body">
-                    <div class="kpi-label">Prom. días pedidos demorados</div>
-                    <div class="kpi-value" id="kv-dsp-dem-dias">—</div>
+                    <div class="kpi-label">Atraso prom. fuera de plazo</div>
+                    <div class="kpi-value" id="kv-dsp-atraso">—</div>
                 </div>
             </div>
             <div class="kpi-card">
@@ -692,6 +692,15 @@
                 <div class="kpi-body">
                     <div class="kpi-label">Prom. días guía vs despacho</div>
                     <div class="kpi-value" id="kv-dsp-guia-dias">—</div>
+                </div>
+            </div>
+            <!-- Oculto (27/11/2026): vencidos sin despachar. No entran en la eficacia; hoy se ven en Planificación. Para mostrarlo, quitar style="display:none". -->
+            <div class="kpi-card" id="card-dsp-vencidos" style="display:none">
+                <div class="kpi-icon" style="background:rgba(220,38,38,.08);color:var(--neg)"><i class="bi bi-hourglass-split"></i></div>
+                <div class="kpi-body">
+                    <div class="kpi-label">Vencidos sin despachar</div>
+                    <div class="kpi-value" id="kv-dsp-venc">—</div>
+                    <div class="kpi-var neu" id="kvar-dsp-venc"></div>
                 </div>
             </div>
         </div>
@@ -733,8 +742,8 @@
             </div>
             <div class="analisis-card">
                 <div class="analisis-section-header">
-                    <i class="bi bi-list-ul"></i> Eficacia — desglose por pedido
-                    <span class="header-sub">Fuera de plazo · clic para ver detalle</span>
+                    <i class="bi bi-list-ul"></i> Despachados fuera de plazo — por pedido
+                    <span class="header-sub">Clic para ver detalle</span>
                 </div>
                 <div class="table-wrap" style="max-height:360px;overflow-y:auto">
                     <table id="tabla-efi-pedido">
@@ -754,10 +763,11 @@
             </div>
         </div>
 
-        <div class="resumen-row">
+        <!-- Oculto (27/11/2026): vencidos sin despachar. La eficacia solo mide lo despachado; los vencidos se ven en Planificación. Para mostrarlo, quitar style="display:none". -->
+        <div class="resumen-row" id="row-dsp-vencidos" style="display:none">
             <div class="analisis-card">
                 <div class="analisis-section-header">
-                    <i class="bi bi-person-x"></i> Pedidos demorados promedio — por cliente
+                    <i class="bi bi-person-x"></i> Vencidos sin despachar — por cliente
                 </div>
                 <div class="table-wrap" style="max-height:360px;overflow-y:auto">
                     <table id="tabla-dem-cliente">
@@ -774,7 +784,7 @@
             </div>
             <div class="analisis-card">
                 <div class="analisis-section-header">
-                    <i class="bi bi-list-ul"></i> Pedidos demorados — desglose por pedido
+                    <i class="bi bi-list-ul"></i> Vencidos sin despachar — desglose por pedido
                     <span class="header-sub">Clic para ver detalle</span>
                 </div>
                 <div class="table-wrap" style="max-height:360px;overflow-y:auto">

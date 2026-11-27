@@ -37,7 +37,7 @@ Ejecutar en SQL Server Management Studio sobre `POWER_BI_CONTROL`, en orden:
 | 5 | `sql/05_sp_productividad_fact.sql` | SP Área 4: Productividad facturación |
 | 6 | `sql/06_sp_productividad_picking.sql` | SP Área 5: Productividad picking |
 | 7 | `sql/07_sp_planificacion.sql` | SP Área 6a: Planificación (`RO_SP_PLANIFICACION`) — ventanas HOY / próxima entrega / +1 |
-| 8 | `sql/09_sp_despacho.sql` | SP Área 6b: Despacho (`RO_SP_DESPACHO`) — eficacia por canal/cliente/pedido, demorados, evolución |
+| 8 | `sql/09_sp_despacho.sql` | SP Área 6b: Despacho (`RO_SP_DESPACHO`) — eficacia solo sobre lo despachado (EN TERMINO / FUERA DE PLAZO por `FECHA_GUIA`), por canal/cliente/pedido, evolución por mes de guía. Los vencidos sin despachar se devuelven pero están ocultos en el front (se ven en Planificación) |
 | 9 | `sql/08_sp_pedidos_consolidados.sql` | SP Área 7: Pedidos consolidados |
 | 9b | `sql/11_sp_pedidos_estancados.sql` | SP Área 9: Pedidos estancados (`RO_SP_PEDIDOS_ESTANCADOS`) — abiertos en Tango (`ESTADO_TANGO = 'PENDIENTE'`; INCOMPLETO = Cerrado), con saldo y antigüedad ≥ umbral (60/90/180/365) |
 | 9c | `sql/12_sp_fill_rate.sql` | SP Área 10: Fill Rate por remito (`RO_SP_FILL_RATE`) — remitos de un día → pedido → cumplimiento acumulado |
