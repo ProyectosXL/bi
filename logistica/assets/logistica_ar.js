@@ -130,7 +130,7 @@
             'kv-pp-prom'        : ['Promedio por picker', ['Unidades que prepara un picker en un día típico de trabajo.', '= Promedio (unidades por picker y día), solo días con 3 h productivas o más']],
             'kv-pp-u-hora'      : ['Promedio unid./hora', ['Unidades pickeadas por hora productiva registrada en el período (todos los días, sin mínimo de horas).', '= Unidades pickeadas ÷ Horas productivas']],
             'kv-pp-prom-hs'     : ['Promedio tiempo productivo', ['Horas productivas de un picker en un día típico de trabajo.', '= Promedio (horas por picker y día), solo días con 3 h productivas o más']],
-            'kv-dsp-efi'        : ['Eficacia de despacho', ['De los comprobantes despachados en el período, qué parte salió dentro de la fecha comprometida.', '= En término ÷ (En término + Fuera de plazo)', 'Solo mide lo despachado: un comprobante entra el día de su guía. Los vencidos sin despachar no cuentan; se ven en Planificación.', 'Meta: 95%. Verde si se alcanza, rojo por debajo.']],
+            'kv-dsp-efi'        : ['Eficacia de despacho', ['De los comprobantes despachados en el período, qué parte salió dentro de la fecha comprometida.', '= En término ÷ (En término + Fuera de plazo)', 'Solo mide lo despachado: un comprobante entra el día de su guía. Los vencidos sin despachar no cuentan; se ven en Planificación.', 'Corte de las 12 hs: si el pedido entró a las 12:00 o después y su despacho del cronograma era dentro de los 2 días hábiles siguientes (ej. martes 16 hs → jueves, viernes 16 hs → lunes), se mide contra la salida siguiente del cronograma del cliente (sin cronograma cargado: +7 días). Un pedido cargado en día no hábil cuenta como ingresado a primera hora del siguiente día hábil.', 'Meta: 95%. Verde si se alcanza, rojo por debajo.']],
             'kv-dsp-comp'       : ['Comprobantes despachados', ['Comprobantes con fecha de guía dentro del período.', 'Abajo: cuántos salieron después de la fecha comprometida.']],
             'kv-dsp-atraso'     : ['Atraso promedio fuera de plazo', ['Días promedio de atraso, solo de los comprobantes despachados fuera de plazo.', '= Promedio (Fecha comprometida − Fecha de guía), solo fuera de plazo', 'Negativo = días de atraso.']],
             'kv-dsp-venc'       : ['Vencidos sin despachar', ['Comprobantes con fecha comprometida en el período que todavía no tienen guía. No entran en la eficacia.', 'Abajo: días promedio desde la fecha comprometida hasta hoy.']],
@@ -175,7 +175,7 @@
             'tabla-pend'            : ['Pedidos pendientes', ['Pedidos con unidades pendientes de despacho, filtrables por ventana de entrega: Hoy, Próxima entrega, Próxima entrega +1 día o Todos.']],
             'tabla-plan-demorados'  : ['Pedidos demorados', ['Pedidos pendientes cuya fecha de entrega comprometida ya venció, dentro de los últimos 30 días, ordenados por fecha de entrega.']],
             'tabla-efi-cliente'     : ['% Eficacia despacho por cliente', ['Eficacia de despacho y desvío promedio de días por cliente, sobre lo despachado en el período, ordenado de menor a mayor eficacia.']],
-            'tabla-efi-pedido'      : ['Despachados fuera de plazo — por pedido', ['Pedidos despachados fuera de plazo, con desvío en días entre fecha de guía y despacho comprometido.']],
+            'tabla-efi-pedido'      : ['Despachados fuera de plazo — por pedido', ['Pedidos despachados fuera de plazo, con desvío en días entre fecha de guía y despacho comprometido.', 'Los marcados con ⏱ entraron después de las 12 hs: su fecha comprometida ya está corrida a la salida siguiente del cronograma.']],
             'tabla-dem-cliente'     : ['Vencidos sin despachar por cliente', ['Días promedio desde la fecha comprometida y cantidad de pedidos vencidos sin despachar, por cliente. No entran en la eficacia.']],
             'tabla-dem-pedido'      : ['Vencidos sin despachar — desglose por pedido', ['Pedidos con fecha comprometida en el período que todavía no se despacharon. No entran en la eficacia.']],
             'chart-pedidos-evol'    : ['Evolución mensual de pedidos', ['Cantidad de pedidos consolidados por mes en los últimos 12 meses.']],
@@ -264,7 +264,7 @@
                 'Nombre del cliente.',
                 'Número de pedido.',
                 'Número de comprobante.',
-                'Fecha comprometida de despacho.',
+                'Fecha comprometida de despacho (⏱ = corrida a la salida siguiente por ingresar después de las 12 hs).',
                 'Fecha de guía (despacho real).',
                 'Desvío en días (negativo = tarde).',
             ],
@@ -1580,9 +1580,14 @@
         renderTablaSimple('#tbody-efi-pedido', data.eficacia_pedido || [],
             r => `<td title="${escapeHtml(r.CLIENTE || '')}">${r.CLIENTE || '—'}</td>` +
                  `<td>${r.NRO_PEDIDO}</td><td>${r.N_COMP || '—'}</td>` +
-                 `<td>${fmt.date(r.PROX_DESPACHO)}</td><td>${fmt.date(r.FECHA_GUIA)}</td>` +
+                 (parseInt(r.CORTE) === 1
+                    ? `<td title="Ingresó después de las 12 hs: cronograma ${fmt.date(r.PROX_DESPACHO_ORIG)}, se mide contra la salida siguiente">${fmt.date(r.PROX_DESPACHO)} ⏱</td>`
+                    : `<td>${fmt.date(r.PROX_DESPACHO)}</td>`) +
+                 `<td>${fmt.date(r.FECHA_GUIA)}</td>` +
                  `<td class="col-num">${fmt.num(r.DESVIO)}</td>`,
-            r => r.NRO_PEDIDO
+            r => r.NRO_PEDIDO,
+            r => ({ guia: r.FECHA_GUIA, prox: r.PROX_DESPACHO, comp: r.N_COMP,
+                    corte: parseInt(r.CORTE) === 1 ? r.PROX_DESPACHO_ORIG : null })
         );
         renderTablaSimple('#tbody-dem-cliente', data.demorados_cliente || [],
             r => `<td title="${escapeHtml(r.CLIENTE || '')}">${r.CLIENTE || '—'}</td>` +
@@ -2096,7 +2101,9 @@
     }
 
     // ── Helpers de render ─────────────────────────────────────────────────
-    function renderTablaSimple(sel, rows, rowFn, pedidoFn) {
+    // dataFn (opcional): { clave: valor } → atributos data-clave en la fila,
+    // para pasarle contexto de la fila al modal de pedido.
+    function renderTablaSimple(sel, rows, rowFn, pedidoFn, dataFn) {
         const $tbody = $(sel).empty();
         if (!rows.length) {
             $tbody.append(`<tr><td colspan="10"><div class="empty-state"><i class="bi bi-inbox"></i>Sin datos</div></td></tr>`);
@@ -2104,7 +2111,12 @@
         }
         $tbody.html(rows.map(r => {
             const ped  = pedidoFn ? pedidoFn(r) : null;
-            const attr = ped ? ` class="pedido-row" data-pedido="${escapeHtml(String(ped).trim())}"` : '';
+            let attr = ped ? ` class="pedido-row" data-pedido="${escapeHtml(String(ped).trim())}"` : '';
+            if (ped && dataFn) {
+                Object.entries(dataFn(r) || {}).forEach(([k, v]) => {
+                    if (v != null && v !== '') attr += ` data-${k}="${escapeHtml(String(v))}"`;
+                });
+            }
             return `<tr${attr}>` + rowFn(r) + '</tr>';
         }).join(''));
     }
@@ -2135,7 +2147,10 @@
         if (!$('.pmodal:not([hidden])').length) $('body').removeClass('modal-open');
     }
 
-    async function openPedidoDetalle(nroPedido) {
+    // ctx (opcional): datos de la fila de origen. Desde "Despachados fuera
+    // de plazo": guia (fecha de despacho), prox (comprometida), comp
+    // (remito) y corte (fecha del cronograma si se corrió por las 12 hs).
+    async function openPedidoDetalle(nroPedido, ctx = {}) {
         if (!nroPedido) return;
         const $meta = $('#pmodal-meta');
         $('#pmodal-title').html(`<i class="bi bi-receipt"></i> Detalle del pedido ${escapeHtml(nroPedido)}`);
@@ -2154,6 +2169,10 @@
                 pmetaItem('Cliente', h.CLIENTE || '—') +
                 pmetaItem('Canal', h.CANAL || '—') +
                 pmetaItem('Fecha pedido', fmt.date(h.FECHA_PEDI)) +
+                (ctx.prox ? pmetaItem('Despacho comprometido', fmt.date(ctx.prox) +
+                    (ctx.corte ? ` ⏱ (cronograma ${fmt.date(ctx.corte)})` : '')) : '') +
+                (ctx.guia ? pmetaItem('Fecha despacho', fmt.date(ctx.guia)) : '') +
+                (ctx.comp ? pmetaItem('Remito', ctx.comp) : '') +
                 pmetaItem('Talón', h.TALON_PED != null ? h.TALON_PED : '—') +
                 pmetaItem('U. pedidas', fmt.num(tot.CANT_PEDID)) +
                 pmetaItem('U. remitidas', fmt.num(tot.CANT_FACT)) +
@@ -2893,7 +2912,13 @@
 
         // Modal de detalle de pedido (delegado: cualquier fila con data-pedido)
         $(document).on('click', 'tr.pedido-row', function () {
-            openPedidoDetalle($(this).attr('data-pedido'));
+            const $tr = $(this);
+            openPedidoDetalle($tr.attr('data-pedido'), {
+                guia : $tr.attr('data-guia'),
+                prox : $tr.attr('data-prox'),
+                comp : $tr.attr('data-comp'),
+                corte: $tr.attr('data-corte'),
+            });
         });
         $('#pedido-modal').on('click', '[data-close]', closeModal);
 
