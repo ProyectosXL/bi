@@ -200,8 +200,32 @@
 #tabla-propios-wrap .premios-table th:nth-child(1),
 #tabla-propios-wrap .premios-table td:nth-child(1),
 #tabla-propios-wrap .premios-table th:nth-child(5),
-#tabla-propios-wrap .premios-table td:nth-child(5) {
+#tabla-propios-wrap .premios-table td:nth-child(5),
+/* + separa %Cumpl.Obj.Vta./Fact. Var % de Tkt. Prom./%2°/%3°, y éstos de %Cumpl.Coach */
+#tabla-propios-wrap .premios-table th:nth-child(7),
+#tabla-propios-wrap .premios-table td:nth-child(7),
+#tabla-propios-wrap .premios-table th:nth-child(10),
+#tabla-propios-wrap .premios-table td:nth-child(10) {
     border-right: 2px solid var(--bg-header);
+}
+
+/* ── Locales Propios: cada supervisora, un bloque enmarcado (mismo patrón que Ecommerce,
+   ver .ecom-bloque más abajo). Cierra con la fila de % Cumpl. Coach. ── */
+#tabla-propios-wrap tbody.prop-bloque td:first-child     { border-left  : 2px solid #c7d2fe; }
+#tabla-propios-wrap tbody.prop-bloque td:last-child      { border-right : 2px solid #c7d2fe; }
+#tabla-propios-wrap tbody.prop-bloque tr:first-child td  { border-top   : 2px solid #c7d2fe; }
+#tabla-propios-wrap tbody.prop-bloque tr:last-child  td  { border-bottom: 2px solid #c7d2fe; }
+#tabla-propios-wrap tbody.prop-espacio td,
+#tabla-propios-wrap tbody.prop-espacio tr:hover td {
+    height    : 14px;
+    padding   : 0;
+    border    : none;
+    background: var(--bg-card);
+}
+.premios-table tr.row-coach-supervisora td {
+    font-weight: 700;
+    background : #eef2ff;
+    border-top : 2px solid #c7d2fe;
 }
 
 /* ── Premios Supervisoras: marco fino por cada bloque de Objetivo (Obj. Venta, Obj.
@@ -303,11 +327,14 @@
    encabezado terminaba fijo a mitad de tabla. Se le da scroll propio y acotado a la tabla
    (mismo patrón que .avance-tabla-scroll del modal de Avance Quincenal), con el encabezado
    sticky a top:0 DENTRO de ese scroll — así no depende del alto de barras externas. ── */
-#tabla-franquicias-wrap {
+/* Locales Propios: mismo tratamiento (a pedido del cliente, 2026-12-01). */
+#tabla-franquicias-wrap,
+#tabla-propios-wrap {
     max-height: 70vh;
     overflow-y: auto;
 }
-#tabla-franquicias-wrap thead th {
+#tabla-franquicias-wrap thead th,
+#tabla-propios-wrap thead th {
     position: sticky;
     top: 0;
     z-index: 2;

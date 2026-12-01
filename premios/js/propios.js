@@ -105,6 +105,18 @@ const PremiosPropios = (() => {
             <td class="td-num">—</td>
             <td class="td-num">—</td>
             <td class="td-num">—</td>
+            <td class="td-num">—</td>
+        </tr>`;
+    }
+
+    /**
+     * Cierre del bloque de una supervisora: su % Cumpl. Coach DEBAJO de sus sucursales
+     * (a pedido del cliente, 2026-12-01 — antes iba en la fila de la supervisora, arriba).
+     * Sin data-grupo: queda visible aunque el bloque esté colapsado.
+     */
+    function filaCoachHTML(nombre, s) {
+        return `<tr class="row-coach-supervisora">
+            <td colspan="10" class="td-num">% Cumpl. Coach — ${nombre}</td>
             <td class="td-num td-premio">${fmt.pct(s.pct_cumplimiento_cadena)}</td>
         </tr>`;
     }
@@ -129,19 +141,24 @@ const PremiosPropios = (() => {
         // (estado por defecto) también se ve agrupado.
         const aplanada = !!_sortState.key && _sortState.key !== 'supervisora';
 
+        // Agrupada: cada supervisora es un bloque enmarcado en su propio <tbody> (cabecera +
+        // sucursales + fila de % Cumpl. Coach), separado del siguiente por un <tbody> espaciador
+        // — mismo patrón que la tabla de Ecommerce (.ecom-bloque / .ecom-espacio).
         let cuerpo;
         if (aplanada) {
             const todasLasSucursales = grupos.flatMap(g => g.sucursales);
             const sucursalesOrdenadas = ordenarPor(todasLasSucursales, _sortState, (f, key) => f[key]);
-            cuerpo = sucursalesOrdenadas.map(f => filaSucursalHTML(f, bm, '')).join('');
+            cuerpo = `<tbody>${sucursalesOrdenadas.map(f => filaSucursalHTML(f, bm, '')).join('')}</tbody>`;
         } else {
             const gruposOrdenados = ordenarPor(grupos, _sortState, valorOrdenGrupo);
+            const espacio = '<tbody class="prop-espacio"><tr><td colspan="11"></td></tr></tbody>';
             cuerpo = gruposOrdenados.map((g, i) => {
                 const groupId = `g${i}`;
                 const filaSup = filaSubtotalHTML(g.supervisora, g.subtotal, null, groupId);
                 const filasSuc = g.sucursales.map(f => filaSucursalHTML(f, bm, groupId)).join('');
-                return filaSup + filasSuc;
-            }).join('');
+                const filaCoach = filaCoachHTML(g.supervisora, g.subtotal);
+                return `<tbody class="prop-bloque">${filaSup}${filasSuc}${filaCoach}</tbody>`;
+            }).join(espacio);
         }
 
         wrap.innerHTML = `
@@ -161,7 +178,7 @@ const PremiosPropios = (() => {
                         ${th('%Cumpl.Coach', '% Cumplimiento Coach (solo a nivel supervisora/total, no ordenable)', 'class="th-num"')}
                     </tr>
                 </thead>
-                <tbody>${cuerpo}</tbody>
+                ${cuerpo}
                 <tfoot>
                     <tr class="totales">
                         <td>Total</td>

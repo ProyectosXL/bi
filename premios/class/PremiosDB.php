@@ -5,7 +5,9 @@
  *
  * Fuentes reales (sqlsrv, ver `class/Conexion.php`):
  *   - POWER_BI_CONTROL.dbo.BI_T_ESTADISTICAS_VENTAS_PROPIOS       (conexión 'power')
- *   - POWER_BI_CONTROL_FRANQUICIAS.dbo.BI_T_ESTADISTICAS_VENTAS_FRANQUICIAS,
+ *   - POWER_BI_CONTROL_FRANQUICIAS.dbo.BI_SALES_SUCURSALES, BI_OBJETIVOS_FRANQUICIAS
+ *     (+ sistemas.dbo.FP_ObjetivosFinalesDetalle para franquicias sin Tango — mismas
+ *     fuentes que global/, ver datosFranquicias()) y
  *     BI_T_PREMIOS_SUPERVISION_FRANQUICIAS                        (conexión 'power_franquicias')
  *   - [XL-LAKERBIS].locales_lakers.dbo.RO_T_SUPERVISORAS_COMERCIAL (linked server desde 'power',
  *     mismo patrón que usa class/Filters.php para SUCURSALES_LAKERS)
@@ -154,7 +156,8 @@ class PremiosDB
     public function getUltimaActualizacion(): ?string
     {
         $fechaPropios = $this->ultimaActualizacionTabla($this->connPower, 'BI_T_ESTADISTICAS_VENTAS_PROPIOS');
-        $fechaFranq   = $this->ultimaActualizacionTabla($this->connFranquicias, 'BI_T_ESTADISTICAS_VENTAS_FRANQUICIAS');
+        // Franquicias lee BI_SALES_SUCURSALES desde 2026-12-01 (ver datosFranquicias()).
+        $fechaFranq   = $this->ultimaActualizacionTabla($this->connFranquicias, 'BI_SALES_SUCURSALES');
 
         $fechas = array_values(array_filter([$fechaPropios, $fechaFranq]));
         if (!$fechas) return null;
@@ -476,6 +479,22 @@ class PremiosDB
     /**
      * @return array<int,array> Filas agregadas por sucursal franquicia para el período actual,
      *                          SIN filtro de supervisora (no existe esa relación, ver README).
+     *
+     * Desde 2026-12-01 NO lee BI_T_ESTADISTICAS_VENTAS_FRANQUICIAS: a esa tabla (ETL fuera
+     * del repo) le faltaban franquicias enteras (Banfield, Flores 1, MDP Florida, La Ribera…)
+     * y traía en ~0 la venta de las franquicias sin Tango, así que Premios contaba menos
+     * franquicias cumplidoras que el tablero de Sales (nov-2026: 6 vs 8). Ahora lee las MISMAS
+     * fuentes que global/ (GlobalDashboardDB::getFacturacionPorSucursal/getObjetivosPorSucursal,
+     * origen 'franquicias'), así ambos tableros coinciden por construcción:
+     *   - Facturación: BI_SALES_SUCURSALES + sistemas.dbo.FP_ObjetivosFinalesDetalle
+     *     (franquicias sin Tango: SUCURSALES_LAKERS.TANGO NULL o <> 1, habilitadas).
+     *   - Objetivo:    BI_OBJETIVOS_FRANQUICIAS (mes completo).
+     *   - Nombre:      SUCURSALES_LAKERS.DESC_SUCURSAL (igual que Sales).
+     *   - Facturación anterior: mismos meses un año atrás (equivale a IMP_FACT_ANT). Si el
+     *     período incluye el mes en curso, se corta en la misma fecha del año anterior.
+     * Universo: franquicias con facturación u objetivo en el período actual (las que solo
+     * tuvieron venta el año pasado — cerradas — no entran, para no distorsionar el benchmark).
+     * Diagnóstico de la diferencia: premios/sql/diag_franquicias_premios_vs_sales.sql.
      */
     public function datosFranquicias(?string $supervisora = null): array
     {
@@ -485,33 +504,83 @@ class PremiosDB
         // e importesFranquiciaPorSupervisora().
         if (!$this->mesesActual) return [];
 
-        $placeholders = implode(',', array_fill(0, count($this->mesesActual), '?'));
+        // Meses completos del período (mismo criterio que el resto de Premios: finesDeMes()),
+        // sin pasar de hoy. Rangos semiabiertos [desde, hasta).
+        $desdeAct = date('Y-m-01', strtotime(min($this->mesesActual)));
+        $finMes   = new DateTime(max($this->mesesActual));
+        $hoy      = new DateTime('today');
+        $hastaAct = ($finMes < $hoy ? $finMes : $hoy)->modify('+1 day')->format('Y-m-d');
+        $hastaObj = (new DateTime(max($this->mesesActual)))->modify('+1 day')->format('Y-m-d');
+        $desdeAnt = (new DateTime($desdeAct))->modify('-1 year')->format('Y-m-d');
+        $hastaAnt = (new DateTime($hastaAct))->modify('-1 year')->format('Y-m-d');
 
-        // Dedup vía ROW_NUMBER(), mismo criterio que datosPropios() — ver comentario ahí.
+        $drop = sqlsrv_query($this->connFranquicias, "IF OBJECT_ID('tempdb..#sl_fq') IS NOT NULL DROP TABLE #sl_fq");
+        if ($drop !== false) sqlsrv_free_stmt($drop);
+        // OPENQUERY literal (sin parámetros) para que la temporal quede en el scope de la sesión
+        // — mismo patrón que GlobalDashboardDB::initTempFranquiciasST().
+        $stmtSl = sqlsrv_query($this->connFranquicias, "
+            SELECT NRO_SUCURSAL, DESC_SUCURSAL, TANGO, HABILITADO INTO #sl_fq
+            FROM OPENQUERY([XL-LAKERBIS], 'SELECT NRO_SUCURSAL, DESC_SUCURSAL, TANGO, HABILITADO FROM LOCALES_LAKERS.DBO.SUCURSALES_LAKERS')
+        ");
+        if ($stmtSl === false) {
+            throw new RuntimeException('Error leyendo SUCURSALES_LAKERS: ' . print_r(sqlsrv_errors(), true));
+        }
+        sqlsrv_free_stmt($stmtSl);
+
         $sql = "
-            SELECT NRO_SUCURS,
-                   MAX(SUCURSAL)     AS SUCURSAL,
-                   SUM(IMP_FACT)     AS IMP_FACT,
-                   SUM(IMP_FACT_ANT) AS IMP_FACT_ANT,
-                   SUM(IMP_OBJ)      AS IMP_OBJ
-            FROM (
-                SELECT *, ROW_NUMBER() OVER (PARTITION BY NRO_SUCURS, FECHA ORDER BY (SELECT NULL)) AS RN
-                FROM BI_T_ESTADISTICAS_VENTAS_FRANQUICIAS
-                WHERE FECHA IN ($placeholders)
-            ) d
-            WHERE d.RN = 1
-            GROUP BY NRO_SUCURS
+            ;WITH ventas AS (
+                SELECT NRO_SUCURS, FECHA, IMPORTE, SUCURSAL
+                FROM BI_SALES_SUCURSALES WITH (NOLOCK)
+                WHERE (FECHA >= ? AND FECHA < ?) OR (FECHA >= ? AND FECHA < ?)
+                UNION ALL
+                SELECT pv.idTango, fd.fecha, fd.importeVentaReal, NULL
+                FROM sistemas.dbo.FP_ObjetivosFinalesDetalle fd WITH (NOLOCK)
+                INNER JOIN sistemas.dbo.PuntosDeVenta pv WITH (NOLOCK) ON fd.idPOS = pv.id
+                INNER JOIN #sl_fq sl ON pv.idTango = sl.NRO_SUCURSAL AND sl.HABILITADO = 1
+                WHERE (sl.TANGO IS NULL OR sl.TANGO <> 1)
+                  AND ((fd.fecha >= ? AND fd.fecha < ?) OR (fd.fecha >= ? AND fd.fecha < ?))
+            ),
+            fact AS (
+                SELECT NRO_SUCURS,
+                       SUM(CASE WHEN FECHA >= ? AND FECHA < ? THEN IMPORTE ELSE 0 END) AS IMP_FACT,
+                       SUM(CASE WHEN FECHA >= ? AND FECHA < ? THEN IMPORTE ELSE 0 END) AS IMP_FACT_ANT,
+                       MAX(SUCURSAL) AS SUCURSAL_VENTAS
+                FROM ventas
+                GROUP BY NRO_SUCURS
+            ),
+            obj AS (
+                SELECT NRO_SUCURSAL AS NRO_SUCURS, SUM(IMPORTE_OBJ) AS IMP_OBJ
+                FROM BI_OBJETIVOS_FRANQUICIAS WITH (NOLOCK)
+                WHERE FECHA >= ? AND FECHA < ?
+                GROUP BY NRO_SUCURSAL
+            )
+            SELECT COALESCE(f.NRO_SUCURS, o.NRO_SUCURS)                         AS NRO_SUCURS,
+                   COALESCE(sl.DESC_SUCURSAL, f.SUCURSAL_VENTAS,
+                            'Suc. ' + CAST(COALESCE(f.NRO_SUCURS, o.NRO_SUCURS) AS VARCHAR(10))) AS SUCURSAL,
+                   ISNULL(f.IMP_FACT, 0)     AS IMP_FACT,
+                   ISNULL(f.IMP_FACT_ANT, 0) AS IMP_FACT_ANT,
+                   ISNULL(o.IMP_OBJ, 0)      AS IMP_OBJ
+            FROM fact f
+            FULL JOIN obj o ON o.NRO_SUCURS = f.NRO_SUCURS
+            LEFT JOIN #sl_fq sl ON sl.NRO_SUCURSAL = COALESCE(f.NRO_SUCURS, o.NRO_SUCURS)
+            WHERE ISNULL(f.IMP_FACT, 0) <> 0 OR ISNULL(o.IMP_OBJ, 0) <> 0
         ";
-        $stmt = sqlsrv_query($this->connFranquicias, $sql, $this->mesesActual);
+        $params = [
+            $desdeAct, $hastaAct, $desdeAnt, $hastaAnt,   // ventas: BI_SALES_SUCURSALES
+            $desdeAct, $hastaAct, $desdeAnt, $hastaAnt,   // ventas: franquicias sin Tango
+            $desdeAct, $hastaAct, $desdeAnt, $hastaAnt,   // fact: actual / anterior
+            $desdeAct, $hastaObj,                         // obj: mes(es) completo(s)
+        ];
+        $stmt = sqlsrv_query($this->connFranquicias, $sql, $params);
         if ($stmt === false) {
-            throw new RuntimeException('Error consultando BI_T_ESTADISTICAS_VENTAS_FRANQUICIAS: ' . print_r(sqlsrv_errors(), true));
+            throw new RuntimeException('Error consultando ventas/objetivos de franquicias: ' . print_r(sqlsrv_errors(), true));
         }
 
         $out = [];
         while ($r = sqlsrv_fetch_array($stmt, SQLSRV_FETCH_ASSOC)) {
             $out[] = [
                 'nro_sucurs'   => (int) $r['NRO_SUCURS'],
-                'sucursal'     => $r['SUCURSAL'],
+                'sucursal'     => trim($r['SUCURSAL']),
                 'supervisora'  => null,
                 'casa_central' => false,
                 'sin_datos'    => (float) $r['IMP_FACT'] == 0.0 && (float) $r['IMP_OBJ'] == 0.0,

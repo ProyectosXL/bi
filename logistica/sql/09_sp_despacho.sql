@@ -31,7 +31,7 @@ GO
 --     cuyo despacho del cronograma cae a <= @DIAS_CORTE días HÁBILES (ej.
 --     martes 16 hs -> jueves = 2; viernes 16 hs -> lunes = 1) no llega a esa
 --     salida: se mide contra la siguiente salida del cronograma del cliente
---     = PROX_AJ: primer día hábil posterior a PROX_DESPACHO que sea día de
+--     = PROX_AJ: primer día hábil posterior a PROX_BASE que sea día de
 --     salida en RO_T_CRONO_DESPACHO (copia local de LAKER_SA.dbo.
 --     RO_FECHA_DESPACHO_CRONO_NORMAL que hace el sync; por COD_CLIENT; ej.
 --     Unicenter martes y viernes: lunes 14 hs -> martes no llega -> viernes).
@@ -39,18 +39,37 @@ GO
 --     mayoristas): días de salida deducidos del historial = días de la
 --     semana que fueron PROX_DESPACHO en >= 3 semanas distintas de los
 --     últimos 90 días. Sin historial suficiente: PROX_DESPACHO + 7.
---     Días hábiles DE LOGÍSTICA (#CAL): RO_T_CALENDARIO.DIA_LABORAL, más los
---     feriados de lunes a viernes en que hubo despachos (>= 20 comprobantes
---     con guía). Ej. 09/11 y 11/11/2026 figuran como feriado pero logística
---     trabajó (decisión 30/11/2026: no se toca el calendario general).
+--     Días hábiles (#CAL) = RO_T_CALENDARIO.DIA_LABORAL. Un feriado nunca
+--     cuenta como hábil, aunque logística haya trabajado (decisión 30/11/2026).
+--
+--   Fecha comprometida en día no hábil (30/11/2026): si PROX_DESPACHO cae en
+--     feriado (o fin de semana), ese día no hubo salida: se pasa a la
+--     siguiente salida del cronograma del cliente (sin cronograma: siguiente
+--     día hábil) = PROX_BASE, y FERIADO = 1. Ej. salida lunes 09/11/2026
+--     (feriado) -> próxima salida del cliente. Se aplica a todos los pedidos,
+--     con o sin corte, y antes del corte (el corte se calcula sobre PROX_BASE).
 --     Ingreso en día no hábil (sábado, domingo, feriado): cuenta como
 --     ingresado a las 00:00 del siguiente día hábil, o sea antes del corte
 --     (ej. domingo 13 hs -> lunes 00:00: llega a la salida del martes).
 --     Solo puede pasar FUERA DE PLAZO -> EN TERMINO y DEMORADO -> fuera del
---     listado de vencidos; nunca empeora un estado. CORTE = 1 marca las filas
---     corridas. Hora de ingreso: RO_T_PEDIDO_INGRESO (GVA21.FECHA_INGRESO +
+--     listado de vencidos; nunca empeora un estado. CORTE = 1 / FERIADO = 1
+--     marcan las filas corridas. Hora de ingreso: RO_T_PEDIDO_INGRESO (GVA21.FECHA_INGRESO +
 --     HORA_INGRESO de Tango, ver 09a_sync_pedido_ingreso.sql), que este SP
 --     sincroniza al empezar. Pedido sin hora conocida → la regla no se aplica.
+--
+--   Local / sucursal (30/11/2026): en franquicias CLIENTE es la razón social
+--     (ej. VIVALEA S.R.L. tiene dos locales). SUC_NOMBRE = nombre del local
+--     (RO_T_SUCURSAL_CLIENTE, por COD_CLIENT de Tango) en franquicias; en el
+--     resto, CLIENTE (locales propios ya traen el nombre del local; los
+--     mayoristas no son locales). SUC_NRO = número de sucursal. La apertura
+--     por cliente (RS3) se agrupa por local.
+--
+--   Locales que todavía no abrieron (30/11/2026): se excluyen de toda la
+--     medición (despachados y vencidos) los pedidos de locales con
+--     SUCURSALES_LAKERS.HABILITADO_CONT = 0 (ej. OESTE/Haedo antes de abrir:
+--     recibe distribución inicial y reposición para la apertura). Es el estado
+--     actual del local: cuando lo habiliten, sus comprobantes vuelven a contar,
+--     también los de antes de abrir.
 --
 -- Nota: el tablero ya no coincide con la medida DAX EFICACIA DESPACHO de
 --   Power BI, que sigue contando DEMORADO en el denominador (decisión 27/11/2026).
@@ -94,17 +113,9 @@ BEGIN
     SET @CAL_DESDE = DATEADD(DAY, -60, @CAL_DESDE);
     DECLARE @CAL_HASTA DATE = DATEADD(DAY, 60, CASE WHEN @FECHA_HASTA > @HOY THEN @FECHA_HASTA ELSE @HOY END);
 
-    SELECT k.FECHA, k.DIA_SEMANA,
-           CAST(CASE WHEN k.DIA_LABORAL = 1 OR g.N >= 20 THEN 1 ELSE 0 END AS BIT) AS LAB
+    SELECT k.FECHA, k.DIA_SEMANA, k.DIA_LABORAL AS LAB
     INTO #CAL
     FROM dbo.RO_T_CALENDARIO k
-    OUTER APPLY (
-        -- Solo se cuenta en feriados de lunes a viernes
-        SELECT COUNT(DISTINCT g.N_COMP) AS N
-        FROM dbo.RO_T_DESPACHO_PEDIDOS g
-        WHERE k.DIA_LABORAL = 0 AND k.DIA_SEMANA BETWEEN 2 AND 6
-          AND g.FECHA_GUIA >= k.FECHA AND g.FECHA_GUIA < DATEADD(DAY, 1, k.FECHA)
-    ) g
     WHERE k.FECHA BETWEEN @CAL_DESDE AND @CAL_HASTA;
     CREATE UNIQUE CLUSTERED INDEX IX_CAL ON #CAL (FECHA);
 
@@ -135,17 +146,22 @@ BEGIN
     DECLARE @MIN DATE = DATEFROMPARTS(YEAR(@FECHA_HASTA) - 1, 1, 1);
     IF @FECHA_DESDE < @MIN SET @MIN = @FECHA_DESDE;
 
-    -- DEMORADO se trae con 7 días de margen hacia atrás (+7 es el corrimiento
-    -- máximo: con cronograma la salida siguiente cae dentro de la semana): con el corte su
-    -- PROX_AJ puede caer dentro del rango; #DEM filtra después por PROX_AJ.
+    -- DEMORADO se trae con 21 días de margen hacia atrás (feriado + corte
+    -- pueden correr la fecha hasta ~3 semanas): #DEM filtra después por PROX_AJ.
     SELECT d.*,
         ing.ING_TANGO,
+        ing.COD_CLIENT                                        AS ING_COD_CLIENT,
+        suc.NRO_SUCURSAL                                      AS SUC_NRO,
+        CASE WHEN d.CANAL = 'FRANQUICIAS' AND suc.DESC_SUCURSAL IS NOT NULL
+             THEN suc.DESC_SUCURSAL COLLATE DATABASE_DEFAULT
+             ELSE d.CLIENTE         COLLATE DATABASE_DEFAULT END AS SUC_NOMBRE,
         aj.CORTE,
+        fb.FERIADO,
         aj.PROX_AJ,
         CASE
-            WHEN aj.CORTE = 1 AND d.ESTADO_DESPACHO = 'FUERA DE PLAZO'
+            WHEN (aj.CORTE = 1 OR fb.FERIADO = 1) AND d.ESTADO_DESPACHO = 'FUERA DE PLAZO'
                  AND DATEDIFF(DAY, d.FECHA_GUIA, aj.PROX_AJ) >= 0 THEN 'EN TERMINO'
-            WHEN aj.CORTE = 1 AND d.ESTADO_DESPACHO = 'DEMORADO'
+            WHEN (aj.CORTE = 1 OR fb.FERIADO = 1) AND d.ESTADO_DESPACHO = 'DEMORADO'
                  AND aj.PROX_AJ >= @HOY                            THEN 'PENDIENTE'
             ELSE d.ESTADO_DESPACHO
         END AS ESTADO_AJ
@@ -157,6 +173,11 @@ BEGIN
         WHERE p.NRO_PEDIDO = LTRIM(RTRIM(d.NRO_PEDIDO)) COLLATE DATABASE_DEFAULT
           AND p.TALON_PED  = d.TALON_PED
     ) ing
+    OUTER APPLY (
+        SELECT s.NRO_SUCURSAL, s.DESC_SUCURSAL, s.HABILITADO_CONT
+        FROM dbo.RO_T_SUCURSAL_CLIENTE s
+        WHERE s.COD_CLIENT = ing.COD_CLIENT
+    ) suc
     -- Ingreso efectivo: si entró en día no hábil, 00:00 del siguiente hábil.
     -- Sin fila en #CAL (fuera del rango) queda el ingreso real.
     OUTER APPLY (
@@ -171,21 +192,48 @@ BEGIN
         WHERE cal.FECHA = CAST(ing.ING_TANGO AS DATE)
     ) ef
     CROSS APPLY (SELECT ISNULL(ef.ING_EF, ing.ING_TANGO) AS ING_EF) ie
+    -- ── Paso 1: fecha comprometida en día no hábil → siguiente salida ────
+    OUTER APPLY (
+        SELECT k.LAB FROM #CAL k WHERE k.FECHA = CAST(d.PROX_DESPACHO AS DATE)
+    ) pc
+    OUTER APPLY (   -- siguiente salida del cronograma del cliente
+        SELECT TOP 1 CAST(k.FECHA AS DATETIME) AS FECHA
+        FROM #CAL k
+        JOIN #CRONO cr ON cr.DIA_SEMANA = k.DIA_SEMANA
+        WHERE pc.LAB = 0
+          AND cr.COD_CLIENT = ing.COD_CLIENT
+          AND k.FECHA >  CAST(d.PROX_DESPACHO AS DATE)
+          AND k.FECHA <= DATEADD(DAY, 14, CAST(d.PROX_DESPACHO AS DATE))
+          AND k.LAB = 1
+        ORDER BY k.FECHA
+    ) nf
+    OUTER APPLY (   -- sin cronograma: siguiente día hábil
+        SELECT TOP 1 CAST(k.FECHA AS DATETIME) AS FECHA
+        FROM #CAL k
+        WHERE pc.LAB = 0 AND k.FECHA > CAST(d.PROX_DESPACHO AS DATE) AND k.LAB = 1
+        ORDER BY k.FECHA
+    ) nh
+    CROSS APPLY (
+        SELECT CASE WHEN pc.LAB = 0 THEN 1 ELSE 0 END AS FERIADO,
+               CASE WHEN pc.LAB = 0 THEN COALESCE(nf.FECHA, nh.FECHA, d.PROX_DESPACHO)
+                    ELSE d.PROX_DESPACHO END AS PROX_BASE
+    ) fb
+    -- ── Paso 2: corte de las 12 hs, sobre PROX_BASE ──────────────────────
     -- Días hábiles desde el ingreso (excluido) hasta la salida (incluida).
     OUTER APPLY (
         SELECT COUNT(*) AS HAB
         FROM #CAL k
         WHERE k.FECHA >  CAST(ie.ING_EF AS DATE)
-          AND k.FECHA <= CAST(d.PROX_DESPACHO AS DATE)
+          AND k.FECHA <= CAST(fb.PROX_BASE AS DATE)
           AND k.LAB = 1
     ) h
     CROSS APPLY (
         SELECT CASE WHEN CAST(ie.ING_EF AS TIME) >= @HORA_CORTE
-                     AND CAST(d.PROX_DESPACHO AS DATE) >= CAST(ie.ING_EF AS DATE)
+                     AND CAST(fb.PROX_BASE AS DATE) >= CAST(ie.ING_EF AS DATE)
                      AND h.HAB <= @DIAS_CORTE
                     THEN 1 ELSE 0 END AS CORTE
     ) c
-    -- Próxima salida del cronograma del cliente después de PROX_DESPACHO
+    -- Próxima salida del cronograma del cliente después de PROX_BASE
     -- (salteando feriados). Solo se busca si hay corte.
     OUTER APPLY (
         SELECT TOP 1 CAST(k.FECHA AS DATETIME) AS FECHA
@@ -193,18 +241,18 @@ BEGIN
         JOIN #CRONO cr ON cr.DIA_SEMANA = k.DIA_SEMANA
         WHERE c.CORTE = 1
           AND cr.COD_CLIENT = ing.COD_CLIENT
-          AND k.FECHA >  CAST(d.PROX_DESPACHO AS DATE)
-          AND k.FECHA <= DATEADD(DAY, 14, CAST(d.PROX_DESPACHO AS DATE))
+          AND k.FECHA >  CAST(fb.PROX_BASE AS DATE)
+          AND k.FECHA <= DATEADD(DAY, 14, CAST(fb.PROX_BASE AS DATE))
           AND k.LAB = 1
         ORDER BY k.FECHA
     ) nx
     CROSS APPLY (
         SELECT c.CORTE,
-               CASE WHEN c.CORTE = 1 THEN ISNULL(nx.FECHA, DATEADD(DAY, 7, d.PROX_DESPACHO))
-                    ELSE d.PROX_DESPACHO END AS PROX_AJ
+               CASE WHEN c.CORTE = 1 THEN ISNULL(nx.FECHA, DATEADD(DAY, 7, fb.PROX_BASE))
+                    ELSE fb.PROX_BASE END AS PROX_AJ
     ) aj
     WHERE (d.FECHA_GUIA >= @MIN
-           OR (d.ESTADO_DESPACHO = 'DEMORADO' AND d.PROX_DESPACHO >= DATEADD(DAY, -7, @FECHA_DESDE) AND d.PROX_DESPACHO < @HASTA_EXCL))
+           OR (d.ESTADO_DESPACHO = 'DEMORADO' AND d.PROX_DESPACHO >= DATEADD(DAY, -21, @FECHA_DESDE) AND d.PROX_DESPACHO < @HASTA_EXCL))
       AND (@CANAL   IS NULL OR d.CANAL   = @CANAL)
       AND (@CLIENTE IS NULL OR d.CLIENTE = @CLIENTE)
       AND (@TIPO    IS NULL OR EXISTS (
@@ -212,6 +260,7 @@ BEGIN
             WHERE e.NRO_PEDIDO = d.NRO_PEDIDO
               AND e.TALON_PED  = d.TALON_PED
               AND e.TIPO_FACTURACION = @TIPO))
+      AND ISNULL(suc.HABILITADO_CONT, 1) = 1   -- fuera: locales que no abrieron
     OPTION (RECOMPILE);   -- plan según @CANAL/@CLIENTE/@TIPO reales
 
     -- ── Despachados a nivel COMPROBANTE (una fila por N_COMP) ─────────────
@@ -224,6 +273,8 @@ BEGIN
     SELECT
         N_COMP,
         MAX(CLIENTE)    AS CLIENTE,
+        MAX(SUC_NOMBRE) AS SUC_NOMBRE,
+        MAX(SUC_NRO)    AS SUC_NRO,
         MAX(CANAL)      AS CANAL,
         MIN(FECHA_GUIA) AS FECHA_GUIA,
         CASE WHEN MAX(CASE WHEN ESTADO_AJ = 'FUERA DE PLAZO' THEN 1 ELSE 0 END) = 1
@@ -281,8 +332,13 @@ BEGIN
     ORDER BY CANAL;
 
     -- ── Result set 3: eficacia por cliente (apertura) ─────────────────────
+    -- Por local: CLIENTE = nombre del local (franquicias) o del cliente.
+    -- RAZON_SOCIAL solo cuando difiere (franquicias).
     SELECT TOP 500
-        CLIENTE,
+        SUC_NOMBRE                                                               AS CLIENTE,
+        MAX(SUC_NRO)                                                             AS NRO_SUCURSAL,
+        CASE WHEN MAX(CLIENTE) COLLATE DATABASE_DEFAULT <> SUC_NOMBRE
+             THEN MAX(CLIENTE) END                                               AS RAZON_SOCIAL,
         COUNT(DISTINCT N_COMP)                                                   AS TOTAL,
         COUNT(DISTINCT CASE WHEN ESTADO_DESPACHO = 'EN TERMINO' THEN N_COMP END) AS ENTERMINO,
         CAST(
@@ -291,21 +347,26 @@ BEGIN
         AS DECIMAL(10,4))                                                        AS EFICACIA,
         AVG(CAST(DESVIO AS FLOAT))                                               AS DESVIO_PROM
     FROM #DESP
-    GROUP BY CLIENTE
+    GROUP BY SUC_NOMBRE
     ORDER BY EFICACIA ASC, TOTAL DESC;
 
     -- ── Result set 4: despachados fuera de plazo, por pedido ──────────────
     -- A nivel fila (pedido dentro del remito): se listan solo los pedidos que
     -- salieron tarde, no los que salieron a tiempo en el mismo comprobante.
     -- PROX_DESPACHO = fecha comprometida ya ajustada por el corte; la del
-    -- cronograma va en PROX_DESPACHO_ORIG y CORTE = 1 marca las corridas.
+    -- cronograma va en PROX_DESPACHO_ORIG; CORTE / FERIADO = 1 marcan por qué
+    -- se corrió.
     SELECT TOP 500
-        CLIENTE,
+        SUC_NOMBRE                  AS CLIENTE,
+        SUC_NRO                     AS NRO_SUCURSAL,
+        CASE WHEN CLIENTE COLLATE DATABASE_DEFAULT <> SUC_NOMBRE
+             THEN CLIENTE END       AS RAZON_SOCIAL,
         NRO_PEDIDO,
         N_COMP,
         CAST(PROX_AJ       AS DATE) AS PROX_DESPACHO,
         CAST(PROX_DESPACHO AS DATE) AS PROX_DESPACHO_ORIG,
         CORTE,
+        FERIADO,
         ING_TANGO AS FECHA_HORA_INGRESO,
         CAST(FECHA_GUIA    AS DATE) AS FECHA_GUIA,
         ESTADO_AJ AS ESTADO_DESPACHO,

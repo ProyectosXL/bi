@@ -1156,3 +1156,8 @@ tr.wip-colgada > td { color: var(--text-3); }
 .badge-acc-revisar { background: rgba(245,158,11,.15); color: #b45309; }
 .badge-acc-cerrar  { background: rgba(220,38,38,.1);   color: var(--neg); }
 .badge-acc-tango   { background: rgba(124,58,237,.12); color: #7c3aed; }
+
+/* Despacho: fecha comprometida corrida (corte de las 12 hs / feriado) */
+.ajuste-ico     { margin-left: 3px; cursor: help; font-size: .9em; }
+.ajuste-corte   { color: #d97706; }
+.ajuste-feriado { color: #7c3aed; }

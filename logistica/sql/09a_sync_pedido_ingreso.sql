@@ -29,6 +29,15 @@ GO
 -- RO_T_CALENDARIO). Es chica (~400 filas, repetidas): se reemplaza entera.
 -- Si Tango no responde, queda la última copia.
 --
+-- Sucursales: [XL-LAKERBIS].LOCALES_LAKERS.dbo.SUCURSALES_LAKERS se copia a
+-- RO_T_SUCURSAL_CLIENTE (una fila por COD_CLIENT: NRO_SUCURSAL y nombre del
+-- local). Sirve para mostrar el local en vez de la razón social en
+-- franquicias (ej. VIVALEA S.R.L. tiene dos locales). Si un código figura
+-- en varias sucursales, gana la habilitada y, entre ellas, la de número más
+-- alto (la más nueva). Agregado el 30/11/2026.
+-- HABILITADO_CONT = 0: local que todavía no abrió (ej. OESTE/Haedo, 85, el
+-- 30/11/2026: es el único con 0; los abiertos, también los recientes, 1).
+--
 -- Carga incremental: sin @DESDE, re-lee desde el día anterior al último
 -- día cargado (toma los pedidos que entraron después de la última corrida).
 -- La primera vez se corre a mano con @DESDE = '2025-01-01' (backfill, en
@@ -64,6 +73,27 @@ BEGIN
         CONSTRAINT PK_RO_T_CRONO_DESPACHO PRIMARY KEY CLUSTERED (COD_CLIENT, DIA_SEMANA)
     );
     PRINT 'Tabla RO_T_CRONO_DESPACHO creada.';
+END
+GO
+
+IF OBJECT_ID('dbo.RO_T_SUCURSAL_CLIENTE','U') IS NULL
+BEGIN
+    CREATE TABLE dbo.RO_T_SUCURSAL_CLIENTE (
+        COD_CLIENT    VARCHAR(20)  NOT NULL,
+        NRO_SUCURSAL  INT          NULL,
+        DESC_SUCURSAL VARCHAR(100) NULL,
+        CANAL         VARCHAR(50)  NULL,
+        FECHA_SYNC    DATETIME     NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT PK_RO_T_SUCURSAL_CLIENTE PRIMARY KEY CLUSTERED (COD_CLIENT)
+    );
+    PRINT 'Tabla RO_T_SUCURSAL_CLIENTE creada.';
+END
+GO
+
+IF COL_LENGTH('dbo.RO_T_SUCURSAL_CLIENTE', 'HABILITADO_CONT') IS NULL
+BEGIN
+    ALTER TABLE dbo.RO_T_SUCURSAL_CLIENTE ADD HABILITADO_CONT BIT NULL;
+    PRINT 'Columna HABILITADO_CONT agregada.';
 END
 GO
 
@@ -216,6 +246,52 @@ BEGIN
         BEGIN
             SET @MSG = ERROR_MESSAGE();
             RAISERROR('RO_SP_SYNC_PEDIDO_INGRESO: falló el cronograma: %s', 10, 1, @MSG) WITH NOWAIT;
+        END;
+    END CATCH;
+
+    -- ── Sucursales (copia completa, desde XL-LAKERBIS) ────────────────────
+    CREATE TABLE #S (
+        COD_CLIENT    VARCHAR(20)  COLLATE DATABASE_DEFAULT,
+        NRO_SUCURSAL  INT,
+        DESC_SUCURSAL VARCHAR(100) COLLATE DATABASE_DEFAULT,
+        CANAL         VARCHAR(50)  COLLATE DATABASE_DEFAULT,
+        HABILITADO    INT,
+        HABILITADO_CONT INT
+    );
+    SET @Q = N'SELECT LTRIM(RTRIM(cod_client)), CAST(NRO_SUCURSAL AS INT),
+                   LTRIM(RTRIM(DESC_SUCURSAL)), LTRIM(RTRIM(CANAL)), CAST(HABILITADO AS INT),
+                   CAST(HABILITADO_CONT AS INT)
+               FROM LOCALES_LAKERS.dbo.SUCURSALES_LAKERS
+               WHERE cod_client IS NOT NULL';
+    SET @SQL = N'INSERT INTO #S SELECT * FROM OPENQUERY([XL-LAKERBIS], '''
+             + REPLACE(@Q, '''', '''''') + N''')';
+    BEGIN TRY
+        EXEC sp_executesql @SQL;
+        IF EXISTS (SELECT 1 FROM #S)
+        BEGIN
+            BEGIN TRANSACTION;
+            DELETE FROM dbo.RO_T_SUCURSAL_CLIENTE;
+            INSERT INTO dbo.RO_T_SUCURSAL_CLIENTE (COD_CLIENT, NRO_SUCURSAL, DESC_SUCURSAL, CANAL, HABILITADO_CONT)
+            SELECT COD_CLIENT, NRO_SUCURSAL, DESC_SUCURSAL, CANAL, HABILITADO_CONT
+            FROM (
+                SELECT *, ROW_NUMBER() OVER (PARTITION BY COD_CLIENT
+                                             ORDER BY ISNULL(HABILITADO, 0) DESC, NRO_SUCURSAL DESC) AS RN
+                FROM #S
+                WHERE COD_CLIENT <> ''
+            ) x
+            WHERE RN = 1;
+            SET @N = @@ROWCOUNT;
+            COMMIT;
+            IF @SILENCIOSO = 0
+                RAISERROR('Sucursales: %d códigos de cliente', 0, 1, @N) WITH NOWAIT;
+        END;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK;
+        IF @SILENCIOSO = 0
+        BEGIN
+            SET @MSG = ERROR_MESSAGE();
+            RAISERROR('RO_SP_SYNC_PEDIDO_INGRESO: fallaron las sucursales: %s', 10, 1, @MSG) WITH NOWAIT;
         END;
     END CATCH;
 

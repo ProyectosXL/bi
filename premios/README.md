@@ -79,7 +79,11 @@ BI_T_ESTADISTICAS_VENTAS_PROPIOS (
 )
 
 -- POWER_BI_CONTROL_FRANQUICIAS (conexión 'power_franquicias')
-BI_T_ESTADISTICAS_VENTAS_FRANQUICIAS (FECHA, SUCURSAL, NRO_SUCURS, IMP_FACT, IMP_FACT_ANT, IMP_OBJ)
+-- Venta/objetivo de franquicias: MISMAS fuentes que global/ (desde 2026-12-01; antes
+-- BI_T_ESTADISTICAS_VENTAS_FRANQUICIAS, a la que le faltaban franquicias — ver
+-- PremiosDB::datosFranquicias() y sql/diag_franquicias_premios_vs_sales.sql)
+BI_SALES_SUCURSALES (NRO_SUCURS, FECHA, IMPORTE)  + sistemas.dbo.FP_ObjetivosFinalesDetalle (sin Tango)
+BI_OBJETIVOS_FRANQUICIAS (NRO_SUCURSAL, FECHA, IMPORTE_OBJ)
 BI_T_PREMIOS_SUPERVISION_FRANQUICIAS (FECHA, SUPERVISORA, P_OBJ_VENTA_F, P_OBJ_CREC_VTA_F)
 
 -- LAKERBIS (locales_lakers), vía linked server [XL-LAKERBIS] desde la conexión 'power'

@@ -724,13 +724,14 @@
         <div class="resumen-row">
             <div class="analisis-card">
                 <div class="analisis-section-header">
-                    <i class="bi bi-people"></i> % Eficacia despacho — por cliente
+                    <i class="bi bi-people"></i> % Eficacia despacho — por cliente / local
                 </div>
                 <div class="table-wrap" style="max-height:360px;overflow-y:auto">
                     <table id="tabla-efi-cliente">
                         <thead>
                             <tr>
-                                <th>Cliente</th>
+                                <th>Cliente / local</th>
+                                <th class="col-num">Suc.</th>
                                 <th class="col-num">% Eficacia</th>
                                 <th class="col-num">Desvío prom. (días)</th>
                                 <th class="col-num">Comprob.</th>
@@ -749,7 +750,8 @@
                     <table id="tabla-efi-pedido">
                         <thead>
                             <tr>
-                                <th>Cliente</th>
+                                <th>Cliente / local</th>
+                                <th class="col-num">Suc.</th>
                                 <th>Pedido</th>
                                 <th>Comp.</th>
                                 <th>Prox. desp.</th>

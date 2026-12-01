@@ -130,7 +130,7 @@
             'kv-pp-prom'        : ['Promedio por picker', ['Unidades que prepara un picker en un día típico de trabajo.', '= Promedio (unidades por picker y día), solo días con 3 h productivas o más']],
             'kv-pp-u-hora'      : ['Promedio unid./hora', ['Unidades pickeadas por hora productiva registrada en el período (todos los días, sin mínimo de horas).', '= Unidades pickeadas ÷ Horas productivas']],
             'kv-pp-prom-hs'     : ['Promedio tiempo productivo', ['Horas productivas de un picker en un día típico de trabajo.', '= Promedio (horas por picker y día), solo días con 3 h productivas o más']],
-            'kv-dsp-efi'        : ['Eficacia de despacho', ['De los comprobantes despachados en el período, qué parte salió dentro de la fecha comprometida.', '= En término ÷ (En término + Fuera de plazo)', 'Solo mide lo despachado: un comprobante entra el día de su guía. Los vencidos sin despachar no cuentan; se ven en Planificación.', 'Corte de las 12 hs: si el pedido entró a las 12:00 o después y su despacho del cronograma era dentro de los 2 días hábiles siguientes (ej. martes 16 hs → jueves, viernes 16 hs → lunes), se mide contra la salida siguiente del cronograma del cliente (sin cronograma cargado: +7 días). Un pedido cargado en día no hábil cuenta como ingresado a primera hora del siguiente día hábil.', 'Meta: 95%. Verde si se alcanza, rojo por debajo.']],
+            'kv-dsp-efi'        : ['Eficacia de despacho', ['De los comprobantes despachados en el período, qué parte salió dentro de la fecha comprometida.', '= En término ÷ (En término + Fuera de plazo)', 'Solo mide lo despachado: un comprobante entra el día de su guía. Los vencidos sin despachar no cuentan; se ven en Planificación.', 'Corte de las 12 hs: si el pedido entró a las 12:00 o después y su despacho del cronograma era dentro de los 2 días hábiles siguientes (ej. martes 16 hs → jueves, viernes 16 hs → lunes), se mide contra la salida siguiente del cronograma del cliente (sin cronograma cargado: +7 días). Un pedido cargado en día no hábil cuenta como ingresado a primera hora del siguiente día hábil.', 'Feriados: no cuentan como días hábiles. Si la fecha comprometida cae en feriado, se pasa a la siguiente salida del cronograma del cliente.', 'Meta: 95%. Verde si se alcanza, rojo por debajo.']],
             'kv-dsp-comp'       : ['Comprobantes despachados', ['Comprobantes con fecha de guía dentro del período.', 'Abajo: cuántos salieron después de la fecha comprometida.']],
             'kv-dsp-atraso'     : ['Atraso promedio fuera de plazo', ['Días promedio de atraso, solo de los comprobantes despachados fuera de plazo.', '= Promedio (Fecha comprometida − Fecha de guía), solo fuera de plazo', 'Negativo = días de atraso.']],
             'kv-dsp-venc'       : ['Vencidos sin despachar', ['Comprobantes con fecha comprometida en el período que todavía no tienen guía. No entran en la eficacia.', 'Abajo: días promedio desde la fecha comprometida hasta hoy.']],
@@ -174,8 +174,8 @@
             'chart-despacho-evol'   : ['Evolución eficacia de despacho', ['Eficacia de despacho mensual por mes de guía: una línea por año (actual vs. anterior).', 'Cada comprobante entra en el mes en que se despachó; los meses cerrados no cambian.', 'No se muestran los meses con carga incompleta en la base (menos de 300 comprobantes despachados en total): la fuente no tiene datos de sep-2025 a oct-2026.', 'Bandas de color = umbrales: verde ≥ 95%, amarillo 85–95%, rojo < 85%.', 'La línea roja punteada marca la meta del 95%.']],
             'tabla-pend'            : ['Pedidos pendientes', ['Pedidos con unidades pendientes de despacho, filtrables por ventana de entrega: Hoy, Próxima entrega, Próxima entrega +1 día o Todos.']],
             'tabla-plan-demorados'  : ['Pedidos demorados', ['Pedidos pendientes cuya fecha de entrega comprometida ya venció, dentro de los últimos 30 días, ordenados por fecha de entrega.']],
-            'tabla-efi-cliente'     : ['% Eficacia despacho por cliente', ['Eficacia de despacho y desvío promedio de días por cliente, sobre lo despachado en el período, ordenado de menor a mayor eficacia.']],
-            'tabla-efi-pedido'      : ['Despachados fuera de plazo — por pedido', ['Pedidos despachados fuera de plazo, con desvío en días entre fecha de guía y despacho comprometido.', 'Los marcados con ⏱ entraron después de las 12 hs: su fecha comprometida ya está corrida a la salida siguiente del cronograma.']],
+            'tabla-efi-cliente'     : ['% Eficacia despacho por cliente / local', ['Eficacia de despacho y desvío promedio de días por cliente, sobre lo despachado en el período, ordenado de menor a mayor eficacia.', 'Las franquicias se abren por local: una razón social con varios locales aparece una vez por local.']],
+            'tabla-efi-pedido'      : ['Despachados fuera de plazo — por pedido', ['Pedidos despachados fuera de plazo, con desvío en días entre fecha de guía y despacho comprometido.', 'Reloj naranja: el pedido entró después de las 12 hs. Calendario violeta: la salida del cronograma caía en feriado. En ambos casos la fecha ya está corrida a la siguiente salida del cliente; el detalle se ve al pasar el mouse por el ícono.']],
             'tabla-dem-cliente'     : ['Vencidos sin despachar por cliente', ['Días promedio desde la fecha comprometida y cantidad de pedidos vencidos sin despachar, por cliente. No entran en la eficacia.']],
             'tabla-dem-pedido'      : ['Vencidos sin despachar — desglose por pedido', ['Pedidos con fecha comprometida en el período que todavía no se despacharon. No entran en la eficacia.']],
             'chart-pedidos-evol'    : ['Evolución mensual de pedidos', ['Cantidad de pedidos consolidados por mes en los últimos 12 meses.']],
@@ -255,16 +255,18 @@
                 'Unidades pendientes de despacho.',
             ],
             'tabla-efi-cliente': [
-                'Nombre del cliente.',
+                'Franquicias: nombre del local (la razón social se ve al pasar el mouse). Locales propios y mayoristas: nombre del cliente.',
+                'Número de sucursal del local.',
                 'Eficacia de despacho (en término / despachados).',
                 'Desvío promedio en días (negativo = atraso).',
                 'Comprobantes despachados.',
             ],
             'tabla-efi-pedido': [
-                'Nombre del cliente.',
+                'Franquicias: nombre del local (la razón social se ve al pasar el mouse). Locales propios y mayoristas: nombre del cliente.',
+                'Número de sucursal del local.',
                 'Número de pedido.',
                 'Número de comprobante.',
-                'Fecha comprometida de despacho (⏱ = corrida a la salida siguiente por ingresar después de las 12 hs).',
+                'Fecha comprometida de despacho. Reloj naranja: corrida por ingresar después de las 12 hs. Calendario violeta: corrida porque la salida caía en feriado.',
                 'Fecha de guía (despacho real).',
                 'Desvío en días (negativo = tarde).',
             ],
@@ -1571,23 +1573,31 @@
         });
 
         // Tablas
+        // Nombre (local en franquicias; razón social en el title) + Nº de sucursal
+        const celdaCliente = r => {
+            const tit = r.RAZON_SOCIAL ? `${r.CLIENTE} — ${r.RAZON_SOCIAL}` : (r.CLIENTE || '');
+            return `<td title="${escapeHtml(tit)}">${escapeHtml(r.CLIENTE || '—')}</td>` +
+                   `<td class="col-num">${r.NRO_SUCURSAL != null ? escapeHtml(String(r.NRO_SUCURSAL)) : '—'}</td>`;
+        };
         renderTablaSimple('#tbody-efi-cliente', data.eficacia_cliente || [],
-            r => `<td title="${escapeHtml(r.CLIENTE || '')}">${r.CLIENTE || '—'}</td>` +
+            r => celdaCliente(r) +
                  `<td class="col-num">${efiCell(r.EFICACIA)}</td>` +
                  `<td class="col-num">${fmt.num(r.DESVIO_PROM, 1)}</td>` +
                  `<td class="col-num">${fmt.num(r.TOTAL)}</td>`
         );
         renderTablaSimple('#tbody-efi-pedido', data.eficacia_pedido || [],
-            r => `<td title="${escapeHtml(r.CLIENTE || '')}">${r.CLIENTE || '—'}</td>` +
+            r => celdaCliente(r) +
                  `<td>${r.NRO_PEDIDO}</td><td>${r.N_COMP || '—'}</td>` +
-                 (parseInt(r.CORTE) === 1
-                    ? `<td title="Ingresó después de las 12 hs: cronograma ${fmt.date(r.PROX_DESPACHO_ORIG)}, se mide contra la salida siguiente">${fmt.date(r.PROX_DESPACHO)} ⏱</td>`
-                    : `<td>${fmt.date(r.PROX_DESPACHO)}</td>`) +
+                 `<td>${fmt.date(r.PROX_DESPACHO)}${iconosAjuste(parseInt(r.CORTE) === 1,
+                        parseInt(r.FERIADO) === 1, r.PROX_DESPACHO_ORIG)}</td>` +
                  `<td>${fmt.date(r.FECHA_GUIA)}</td>` +
                  `<td class="col-num">${fmt.num(r.DESVIO)}</td>`,
             r => r.NRO_PEDIDO,
             r => ({ guia: r.FECHA_GUIA, prox: r.PROX_DESPACHO, comp: r.N_COMP,
-                    corte: parseInt(r.CORTE) === 1 ? r.PROX_DESPACHO_ORIG : null })
+                    orig: r.PROX_DESPACHO_ORIG,
+                    corte: parseInt(r.CORTE) === 1 ? 1 : null,
+                    feriado: parseInt(r.FERIADO) === 1 ? 1 : null,
+                    local: r.RAZON_SOCIAL ? r.CLIENTE : null, suc: r.NRO_SUCURSAL })
         );
         renderTablaSimple('#tbody-dem-cliente', data.demorados_cliente || [],
             r => `<td title="${escapeHtml(r.CLIENTE || '')}">${r.CLIENTE || '—'}</td>` +
@@ -2121,6 +2131,18 @@
         }).join(''));
     }
 
+    // Íconos de "fecha comprometida corrida" (sin leyenda: el detalle va en el
+    // tooltip). orig = fecha original del cronograma.
+    function iconosAjuste(corte, feriado, orig) {
+        const f = orig ? fmt.date(orig) : '';
+        let html = '';
+        if (feriado) html += ` <i class="bi bi-calendar-x ajuste-ico ajuste-feriado" title="${escapeHtml(
+            `Feriado: la salida del cronograma (${f}) cae en feriado; se mide contra la siguiente salida del cliente.`)}"></i>`;
+        if (corte)   html += ` <i class="bi bi-clock-history ajuste-ico ajuste-corte" title="${escapeHtml(
+            `Ingresó después de las 12 hs: no llegaba a la salida ${feriado ? 'correspondiente' : `del ${f}`}; se mide contra la siguiente salida del cliente.`)}"></i>`;
+        return html;
+    }
+
     function badgeEstado(estado) {
         if (!estado) return '—';
         const map = {
@@ -2149,7 +2171,8 @@
 
     // ctx (opcional): datos de la fila de origen. Desde "Despachados fuera
     // de plazo": guia (fecha de despacho), prox (comprometida), comp
-    // (remito) y corte (fecha del cronograma si se corrió por las 12 hs).
+    // (remito), orig (fecha del cronograma), corte / feriado (por qué se
+    // corrió la fecha: se muestran como íconos con tooltip).
     async function openPedidoDetalle(nroPedido, ctx = {}) {
         if (!nroPedido) return;
         const $meta = $('#pmodal-meta');
@@ -2167,10 +2190,13 @@
 
             $meta.html(
                 pmetaItem('Cliente', h.CLIENTE || '—') +
+                (ctx.local ? pmetaItem('Local', ctx.local) : '') +
+                (ctx.suc   ? pmetaItem('Sucursal', ctx.suc) : '') +
                 pmetaItem('Canal', h.CANAL || '—') +
                 pmetaItem('Fecha pedido', fmt.date(h.FECHA_PEDI)) +
-                (ctx.prox ? pmetaItem('Despacho comprometido', fmt.date(ctx.prox) +
-                    (ctx.corte ? ` ⏱ (cronograma ${fmt.date(ctx.corte)})` : '')) : '') +
+                (ctx.prox ? `<div class="pmeta-item"><span class="pmeta-label">Despacho comprometido</span>` +
+                    `<span class="pmeta-val">${escapeHtml(fmt.date(ctx.prox))}` +
+                    `${iconosAjuste(!!ctx.corte, !!ctx.feriado, ctx.orig)}</span></div>` : '') +
                 (ctx.guia ? pmetaItem('Fecha despacho', fmt.date(ctx.guia)) : '') +
                 (ctx.comp ? pmetaItem('Remito', ctx.comp) : '') +
                 pmetaItem('Talón', h.TALON_PED != null ? h.TALON_PED : '—') +
@@ -2917,7 +2943,11 @@
                 guia : $tr.attr('data-guia'),
                 prox : $tr.attr('data-prox'),
                 comp : $tr.attr('data-comp'),
-                corte: $tr.attr('data-corte'),
+                orig   : $tr.attr('data-orig'),
+                corte  : $tr.attr('data-corte'),
+                feriado: $tr.attr('data-feriado'),
+                local : $tr.attr('data-local'),
+                suc   : $tr.attr('data-suc'),
             });
         });
         $('#pedido-modal').on('click', '[data-close]', closeModal);
