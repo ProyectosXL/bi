@@ -41,7 +41,7 @@
         frFecha     : '',      // Fill Rate: '' = último día con datos (lo resuelve el SP)
         frFechaMax  : '',
         ingFecha    : '',      // Pedidos cargados en el día: '' = ayer (lo resuelve el SP)
-        frFiltro    : 'ALL',   // ALL | COMPLETO | PARCIAL | SIN PEDIDO
+        frFiltro    : 'ALL',   // ALL | COMPLETO | PARCIAL | EN CURSO | SIN PEDIDO
         frBusca     : '',
         frDetalle   : [],
         forceRefresh: false,
@@ -130,8 +130,8 @@
             'kv-pp-prom'        : ['Promedio por picker', ['Unidades que prepara un picker en un día típico de trabajo.', '= Promedio (unidades por picker y día), solo días con 3 h productivas o más']],
             'kv-pp-u-hora'      : ['Promedio unid./hora', ['Unidades pickeadas por hora productiva registrada en el período (todos los días, sin mínimo de horas).', '= Unidades pickeadas ÷ Horas productivas']],
             'kv-pp-prom-hs'     : ['Promedio tiempo productivo', ['Horas productivas de un picker en un día típico de trabajo.', '= Promedio (horas por picker y día), solo días con 3 h productivas o más']],
-            'kv-dsp-efi'        : ['Eficacia de despacho', ['De los comprobantes despachados en el período, qué parte salió dentro de la fecha comprometida.', '= En término ÷ (En término + Fuera de plazo)', 'Solo mide lo despachado: un comprobante entra el día de su guía. Los vencidos sin despachar no cuentan; se ven en Planificación.', 'Corte de las 12 hs: si el pedido entró a las 12:00 o después y su despacho del cronograma era dentro de los 2 días hábiles siguientes (ej. martes 16 hs → jueves, viernes 16 hs → lunes), se mide contra la salida siguiente del cronograma del cliente (sin cronograma cargado: +7 días). Un pedido cargado en día no hábil cuenta como ingresado a primera hora del siguiente día hábil.', 'Feriados: no cuentan como días hábiles. Si la fecha comprometida cae en feriado, se pasa a la siguiente salida del cronograma del cliente.', 'Meta: 95%. Verde si se alcanza, rojo por debajo.']],
-            'kv-dsp-comp'       : ['Comprobantes despachados', ['Comprobantes con fecha de guía dentro del período.', 'Abajo: cuántos salieron después de la fecha comprometida.']],
+            'kv-dsp-efi'        : ['Eficacia de despacho', ['De los comprobantes despachados en el período, qué parte salió dentro de la fecha comprometida.', '= En término ÷ (En término + Fuera de plazo)', 'Solo mide lo despachado: un comprobante entra el día de su guía. Los vencidos sin despachar no cuentan; se ven en Planificación.', 'Corte de las 12 hs: si el pedido entró a las 12:00 o después y su despacho del cronograma era dentro de los 2 días hábiles siguientes (ej. martes 16 hs → jueves, viernes 16 hs → lunes), se mide contra la salida siguiente del cronograma del cliente (sin cronograma cargado: +7 días). Un pedido cargado en día no hábil cuenta como ingresado a primera hora del siguiente día hábil.', 'Feriados: no cuentan como días hábiles. Si la fecha comprometida cae en feriado, se pasa a la siguiente salida del cronograma del cliente.', 'Material que logística no pickea (uniformes dama, gráficas, tarjetones): los remitos que traen solo esos artículos no se miden. Si vienen junto con mercadería, el remito se mide igual.', 'Meta: 95%. Verde si se alcanza, rojo por debajo.']],
+            'kv-dsp-comp'       : ['Comprobantes despachados', ['Comprobantes con fecha de guía dentro del período.', 'Abajo: cuántos salieron después de la fecha comprometida y cuántos remitos se excluyeron por traer solo material no pickeable (uniformes dama, gráficas, tarjetones).']],
             'kv-dsp-atraso'     : ['Atraso promedio fuera de plazo', ['Días promedio de atraso, solo de los comprobantes despachados fuera de plazo.', '= Promedio (Fecha comprometida − Fecha de guía), solo fuera de plazo', 'Negativo = días de atraso.']],
             'kv-dsp-venc'       : ['Vencidos sin despachar', ['Comprobantes con fecha comprometida en el período que todavía no tienen guía. No entran en la eficacia.', 'Abajo: días promedio desde la fecha comprometida hasta hoy.']],
             'kv-dsp-guia-dias'  : ['Promedio días guía vs despacho', ['Promedio de días entre la fecha de guía y la fecha comprometida, sobre los comprobantes despachados (en término y fuera de plazo).', '= Promedio (Fecha comprometida − Fecha de guía)', 'Negativo = despachado después de lo comprometido.']],
@@ -149,9 +149,9 @@
             'kv-est-unid'       : ['Unidades pendientes', ['Mide UNIDADES: cuántas unidades faltan remitir en esos pedidos.', '= Σ Unidades pendientes']],
             'kv-est-imp'        : ['Importe pendiente', ['Mide PESOS: importe de las unidades que faltan remitir.', '= Σ Importe pendiente']],
             'kv-fr-remitos'     : ['Remitos emitidos', ['Mide REMITOS: cantidad de remitos distintos emitidos en el día.', 'Un remito puede llevar artículos de varios pedidos.', 'Abajo: cuántos remitos y unidades no se pudieron vincular a un pedido (sobre todo Dist. Inicial).']],
-            'kv-fr-pedidos'     : ['Pedidos con remito en el día', ['Mide PEDIDOS: cuántos pedidos distintos recibieron al menos una unidad en los remitos del día.']],
-            'kv-fr-rate'        : ['Fill rate (% de unidades cumplidas)', ['Mide UNIDADES: de todas las unidades que pidieron los pedidos con remito en el día, qué porcentaje ya se remitió.', '= Unidades remitidas a hoy ÷ Unidades pedidas (de los pedidos con remito en el día)', 'Cuenta todo lo remitido del pedido hasta hoy, no solo lo de este día.', 'Meta: 95%.']],
-            'kv-fr-completos'   : ['Pedidos completos', ['Mide PEDIDOS: cuántos de los pedidos con remito en el día ya no tienen ninguna unidad pendiente.', '= % = Pedidos completos ÷ Pedidos con remito en el día']],
+            'kv-fr-pedidos'     : ['Pedidos con remito en el día', ['Mide PEDIDOS: cuántos pedidos distintos recibieron al menos una unidad en los remitos del día.', 'Abajo: cuántos siguen en curso (ningún remito tiene guía de despacho todavía) y cuántos se despacharon en más de una guía.']],
+            'kv-fr-rate'        : ['Fill rate (% recibido en la 1ª recepción)', ['Mide UNIDADES: de lo que pidieron los pedidos con remito en el día, qué porcentaje recibió el local en el PRIMER despacho.', '= Unidades de la 1ª recepción ÷ Unidades pedidas', '1ª recepción = los remitos que salieron con la primera fecha de guía de despacho del pedido. Lo que se remite después completa el pedido para el local, pero no mejora el indicador.', 'Pedidos en curso (todavía sin guía) no cuentan. Si pasan 5 días hábiles sin guía, se miden con lo remitido a hoy.', 'Remitos que no figuran en la tabla de despacho (ej. ecommerce): se toma la fecha del remito.', 'Meta: 95%.']],
+            'kv-fr-completos'   : ['Pedidos completos en la 1ª recepción', ['Mide PEDIDOS: cuántos de los pedidos ya despachados recibieron todo lo pedido en el primer despacho.', '= % = Pedidos completos ÷ Pedidos ya despachados (sin los en curso)']],
             'kv-est-dias'       : ['Antigüedad promedio', ['Días corridos promedio desde la fecha del pedido hasta hoy.', '= Promedio (Hoy − Fecha de pedido)', 'Abajo: el pedido estancado más viejo.']],
         },
         sections: {
@@ -1492,7 +1492,12 @@
         $('#kv-dsp-efi').text(k.EFICACIA == null ? '—' : fmt.pct(k.EFICACIA, 0));
         setVar('#kvar-dsp-efi', k.EFICACIA == null ? { text: '', cls: 'neu' } : fmt.varLabel(k.EFICACIA, k.META));
         $('#kv-dsp-comp').text(fmt.num(k.COMP_DESPACHADOS));
-        setVar('#kvar-dsp-comp', { text: k.COMP_DESPACHADOS ? `${fmt.num(k.COMP_FUERA_PLAZO)} fuera de plazo` : '', cls: 'neu' });
+        const excl = parseInt(k.COMP_EXCL_NO_PICK, 10) || 0;   // remitos solo de material no pickeable
+        const txtComp = [
+            k.COMP_DESPACHADOS ? `${fmt.num(k.COMP_FUERA_PLAZO)} fuera de plazo` : '',
+            excl ? `${fmt.num(excl)} excluidos (no pickeables)` : ''
+        ].filter(Boolean).join(' · ');
+        setVar('#kvar-dsp-comp', { text: txtComp, cls: 'neu' });
         const atrD = k.ATRASO_PROM_FUERA_PLAZO, guiaD = k.DESVIO_PROM_GUIA;
         $('#kv-dsp-atraso').text(fmtDias(atrD)).css('color', parseFloat(atrD) < 0 ? 'var(--neg)' : 'var(--text-1)');
         $('#kv-dsp-guia-dias').text(fmtDias(guiaD)).css('color', parseFloat(guiaD) < 0 ? 'var(--neg)' : 'var(--text-1)');
@@ -2438,11 +2443,20 @@
         setVar('#kvar-fr-remitos', { text: remSinPed > 0
             ? fmt.num(remSinPed) + ' remitos' + (unidSinPed > 0 ? ' · ' + fmt.num(unidSinPed) + ' unid.' : '') + ' sin pedido asociado'
             : '', cls: 'neu' });
+        // 1ª recepción: los pedidos EN CURSO (sin guía) no entran en el % ni en completos
+        const enCurso = parseInt(k.PED_EN_CURSO, 10) || 0;
+        const medidos = parseInt(k.PED_MEDIDOS, 10) || 0;
+        const variasG = parseInt(k.PED_VARIAS_GUIAS, 10) || 0;
         $('#kv-fr-pedidos').text(fmt.num(ped));
+        setVar('#kvar-fr-pedidos', { text: [
+            enCurso ? `${fmt.num(enCurso)} en curso (sin guía)` : '',
+            variasG ? `${fmt.num(variasG)} despachados en varias guías` : ''
+        ].filter(Boolean).join(' · '), cls: 'neu' });
         $('#kv-fr-rate').text(k.FILL_RATE == null ? '—' : fmt.pct(k.FILL_RATE));
-        setVar('#kvar-fr-rate', k.FILL_RATE == null ? { text: '', cls: 'neu' } : fmt.varLabel(k.FILL_RATE, k.META));
+        setVar('#kvar-fr-rate', k.FILL_RATE == null ? { text: enCurso ? 'todos los pedidos están en curso' : '', cls: 'neu' }
+                                                    : fmt.varLabel(k.FILL_RATE, k.META));
         $('#kv-fr-completos').text(fmt.num(k.PED_COMPLETOS));
-        setVar('#kvar-fr-completos', { text: ped > 0 ? fmt.pct(k.PED_COMPLETOS / ped) + ' de los pedidos con remito' : '', cls: 'neu' });
+        setVar('#kvar-fr-completos', { text: medidos > 0 ? fmt.pct(k.PED_COMPLETOS / medidos) + ' de los pedidos ya despachados' : '', cls: 'neu' });
 
         // Kits: solo en las filas que tienen kits; "s/d" si Tango no respondió
         const kitsOk = String(k.KITS_OK) !== '0';
@@ -2454,6 +2468,7 @@
                  `<td class="col-num" style="font-weight:600">${kitCell(r.KITS)}</td><td class="col-num">${kitCell(r.UNID_KIT)}</td>` +
                  `<td class="col-num">${fmt.num(r.REMITOS)}</td>` +
                  `<td class="col-num">${fmt.num(r.PEDIDOS)}</td><td class="col-num">${fmt.num(r.PED_COMPLETOS)}</td>` +
+                 `<td class="col-num">${parseInt(r.PED_EN_CURSO, 10) ? fmt.num(r.PED_EN_CURSO) : '—'}</td>` +
                  `<td class="col-num" style="color:${efiColor(r.FILL_RATE == null ? null : parseFloat(r.FILL_RATE))};font-weight:600">` +
                  `${r.FILL_RATE == null ? '—' : fmt.pct(r.FILL_RATE)}</td>`
         );
@@ -2597,12 +2612,13 @@
 
         const $tb = $('#tbody-fr-detalle').empty();
         if (!grupos.length) {
-            $tb.html('<tr><td colspan="12"><div class="empty-state"><i class="bi bi-inbox"></i>Sin datos</div></td></tr>');
+            $tb.html('<tr><td colspan="13"><div class="empty-state"><i class="bi bi-inbox"></i>Sin datos</div></td></tr>');
             return;
         }
         const BADGE = {
             'COMPLETO'  : ['badge-facturado',  'Completo'],
             'PARCIAL'   : ['badge-parcial',    'Parcial'],
+            'EN CURSO'  : ['badge-en-curso',   'En curso'],
             'SIN PEDIDO': ['badge-sin-pedido', 'Remito sin pedido'],
             'SIN DATOS' : ['badge-sin-pedido', 'Sin datos'],
         };
@@ -2628,6 +2644,8 @@
                 `<td>${escapeHtml(r.CANAL || '—')}</td><td>${escapeHtml(r.TIPO_FACTURACION || '—')}</td>` +
                 `<td class="col-num">${fmt.num(g.unid)}</td><td class="col-num">${fmt.num(r.UNID_PEDIDAS)}</td>` +
                 `<td class="col-num">${fmt.num(r.UNID_REMITIDAS_ACUM)}</td><td class="col-num">${fmt.num(r.UNID_PENDIENTES)}</td>` +
+                `<td class="col-num" title="${escapeHtml(frRecTitle(r))}">${r.FECHA_1RA_RECEPCION ? fmt.num(r.UNID_1RA_RECEPCION) : '—'}` +
+                `${parseInt(r.GUIAS, 10) > 1 ? ` <span class="badge-arts" title="Despachado en ${r.GUIAS} guías">${r.GUIAS}</span>` : ''}</td>` +
                 `<td class="col-num" style="color:${efiColor(cumpl)};font-weight:600">${cumpl == null ? '—' : fmt.pct(cumpl)}</td>` +
                 `<td><span class="badge-estado ${bCls}">${bTxt}</span></td></tr>`;
             if (expand) html += frRemitoRows(g, open);
@@ -2643,8 +2661,18 @@
             `<td></td><td></td>` +
             `<td>${escapeHtml(r.CANAL || '—')}</td><td>${escapeHtml(r.TIPO_FACTURACION || '—')}</td>` +
             `<td class="col-num">${fmt.num(r.UNID_REMITO)}</td>` +
-            `<td colspan="5"></td></tr>`
+            `<td colspan="6"></td></tr>`
         ).join('');
+    }
+
+    // Tooltip de la 1ª recepción: fecha de guía, despachos y lo remitido a hoy
+    function frRecTitle(r) {
+        if (r.ESTADO === 'EN CURSO') return 'Todavía sin guía de despacho: no entra en el fill rate';
+        if (!r.FECHA_1RA_RECEPCION) return '';
+        const g = parseInt(r.GUIAS, 10) || 0;
+        return `1ª recepción: ${fmt.date(r.FECHA_1RA_RECEPCION)}` +
+               (g > 1 ? ` · despachado en ${g} guías` : '') +
+               (r.CUMPL_A_HOY != null ? ` · remitido a hoy: ${fmt.pct(r.CUMPL_A_HOY)}` : '');
     }
 
     function toggleFrPedido($row) {
@@ -2672,14 +2700,17 @@
         ExcelExporter.export({
             title     : `Fill Rate — ${filtros}`,
             headers   : ['Remito', 'Pedido', 'Talón', 'Fecha pedido', 'Cliente', 'Canal', 'Tipo', 'Estado Tango',
-                         'Unidades en este remito', 'Unidades pedidas', 'Unidades remitidas (a hoy)', 'Unidades pendientes', '% Unidades cumplidas', 'Estado del pedido'],
+                         'Unidades en este remito', 'Unidades pedidas', 'Unidades remitidas (a hoy)', 'Unidades pendientes',
+                         'Fecha 1ª recepción', 'Recibidas en 1ª recepción', 'Despachos (guías)', '% 1ª recepción', '% remitido a hoy', 'Estado del pedido'],
             rows      : rows.map(r => [
                 r.N_COMP || '', r.NRO_PEDIDO || '', r.TALON_PED ?? '', r.FECHA_PEDI ? fmt.date(r.FECHA_PEDI) : '',
                 r.CLIENTE || '', r.CANAL || '', r.TIPO_FACTURACION || '', r.ESTADO_TANGO || '',
                 num(r.UNID_REMITO), num(r.UNID_PEDIDAS), num(r.UNID_REMITIDAS_ACUM), num(r.UNID_PENDIENTES),
-                num(r.CUMPL), r.ESTADO || '',
+                r.FECHA_1RA_RECEPCION ? fmt.date(r.FECHA_1RA_RECEPCION) : '', num(r.UNID_1RA_RECEPCION), num(r.GUIAS),
+                num(r.CUMPL), num(r.CUMPL_A_HOY), r.ESTADO || '',
             ]),
-            colFormats: ['text', 'text', 'num', 'text', 'text', 'text', 'text', 'text', 'num1', 'num', 'num', 'num', 'pct', 'text'],
+            colFormats: ['text', 'text', 'num', 'text', 'text', 'text', 'text', 'text', 'num1', 'num', 'num', 'num',
+                         'text', 'num', 'num', 'pct', 'pct', 'text'],
             filename  : 'fill_rate_' + State.frFecha,
         });
     }

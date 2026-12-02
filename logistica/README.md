@@ -37,10 +37,11 @@ Ejecutar en SQL Server Management Studio sobre `POWER_BI_CONTROL`, en orden:
 | 5 | `sql/05_sp_productividad_fact.sql` | SP Área 4: Productividad facturación |
 | 6 | `sql/06_sp_productividad_picking.sql` | SP Área 5: Productividad picking |
 | 7 | `sql/07_sp_planificacion.sql` | SP Área 6a: Planificación (`RO_SP_PLANIFICACION`) — ventanas HOY / próxima entrega / +1 |
+| 7b | `sql/09b_t_articulos_no_pick.sql` | Tabla `RO_T_LOG_ARTICULOS_NO_PICK`: artículos que logística no pickea (uniformes dama, gráficas, tarjetones). Patrón LIKE sobre `COD_ARTICU`; `ACTIVO = 0` para dar de baja. Correr antes del 09 |
 | 8 | `sql/09_sp_despacho.sql` | SP Área 6b: Despacho (`RO_SP_DESPACHO`) — eficacia solo sobre lo despachado (EN TERMINO / FUERA DE PLAZO por `FECHA_GUIA`), por canal/cliente/pedido, evolución por mes de guía. Los vencidos sin despachar se devuelven pero están ocultos en el front (se ven en Planificación) |
 | 9 | `sql/08_sp_pedidos_consolidados.sql` | SP Área 7: Pedidos consolidados |
 | 9b | `sql/11_sp_pedidos_estancados.sql` | SP Área 9: Pedidos estancados (`RO_SP_PEDIDOS_ESTANCADOS`) — abiertos en Tango (`ESTADO_TANGO = 'PENDIENTE'`; INCOMPLETO = Cerrado), con saldo y antigüedad ≥ umbral (60/90/180/365) |
-| 9c | `sql/12_sp_fill_rate.sql` | SP Área 10: Fill Rate por remito (`RO_SP_FILL_RATE`) — remitos de un día → pedido → cumplimiento acumulado |
+| 9c | `sql/12_sp_fill_rate.sql` | SP Área 10: Fill Rate por remito (`RO_SP_FILL_RATE`) — remitos de un día → pedido → cumplimiento en la **1ª recepción** (primera fecha de guía de despacho; lo remitido después no mejora el KPI). Pedidos sin guía = EN CURSO (fuera del %, tope 5 días hábiles) |
 | 10 | `sql/00_indices.sql` | Índices cubrientes (ejecutar en cualquier momento) |
 
 > **Nota:** el antiguo `RO_SP_DEMANDA_DESPACHO` quedó reemplazado por

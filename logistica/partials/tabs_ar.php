@@ -1346,12 +1346,13 @@
                 <div class="kpi-body">
                     <div class="kpi-label">Pedidos con remito en el día</div>
                     <div class="kpi-value" id="kv-fr-pedidos">—</div>
+                    <div class="kpi-var neu" id="kvar-fr-pedidos"></div>
                 </div>
             </div>
             <div class="kpi-card">
                 <div class="kpi-icon" style="background:rgba(22,163,74,.1);color:var(--pos)"><i class="bi bi-speedometer2"></i></div>
                 <div class="kpi-body">
-                    <div class="kpi-label">Fill rate (% de unidades cumplidas)</div>
+                    <div class="kpi-label">Fill rate (% recibido en la 1ª recepción)</div>
                     <div class="kpi-value" id="kv-fr-rate">—</div>
                     <div class="kpi-var semaforo" id="kvar-fr-rate"></div>
                 </div>
@@ -1359,7 +1360,7 @@
             <div class="kpi-card">
                 <div class="kpi-icon" style="background:rgba(245,158,11,.1);color:var(--accent3)"><i class="bi bi-check2-all"></i></div>
                 <div class="kpi-body">
-                    <div class="kpi-label">Pedidos completos (sin pendientes)</div>
+                    <div class="kpi-label">Pedidos completos en la 1ª recepción</div>
                     <div class="kpi-value" id="kv-fr-completos">—</div>
                     <div class="kpi-var neu" id="kvar-fr-completos"></div>
                 </div>
@@ -1382,7 +1383,8 @@
                             <th class="col-num">Remitos emitidos</th>
                             <th class="col-num">Pedidos</th>
                             <th class="col-num">Pedidos completos</th>
-                            <th class="col-num">Fill rate (% unidades)</th>
+                            <th class="col-num" title="Pedidos sin guía de despacho todavía: no entran en el fill rate">En curso</th>
+                            <th class="col-num">Fill rate (% 1ª recepción)</th>
                         </tr>
                     </thead>
                     <tbody id="tbody-fr-apertura"></tbody>
@@ -1398,6 +1400,7 @@
                     <button type="button" class="pill active" data-f="ALL">Todos</button>
                     <button type="button" class="pill" data-f="COMPLETO">Pedidos completos</button>
                     <button type="button" class="pill" data-f="PARCIAL">Pedidos parciales</button>
+                    <button type="button" class="pill" data-f="EN CURSO">En curso (sin guía)</button>
                     <button type="button" class="pill" data-f="SIN PEDIDO">Remitos sin pedido</button>
                 </div>
                 <input type="search" class="est-busca" id="fr-busca" placeholder="Buscar remito, pedido o cliente…" aria-label="Buscar remito, pedido o cliente">
@@ -1416,7 +1419,8 @@
                             <th class="col-num">Unidades pedidas</th>
                             <th class="col-num">Unidades remitidas (a hoy)</th>
                             <th class="col-num">Unidades pendientes</th>
-                            <th class="col-num">% Unidades cumplidas</th>
+                            <th class="col-num" title="Unidades que llegaron en el primer despacho (primera fecha de guía)">Recibidas en 1ª recepción</th>
+                            <th class="col-num" title="Unidades de la 1ª recepción ÷ unidades pedidas. Es lo que cuenta para el fill rate: lo que se remite después no lo mejora.">% 1ª recepción</th>
                             <th>Estado del pedido</th>
                         </tr>
                     </thead>

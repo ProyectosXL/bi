@@ -71,6 +71,17 @@ GO
 --     actual del local: cuando lo habiliten, sus comprobantes vuelven a contar,
 --     también los de antes de abrir.
 --
+--   Artículos no pickeables (02/12/2026): un comprobante cuyos artículos son
+--     TODOS de RO_T_LOG_ARTICULOS_NO_PICK (uniformes dama, gráficas,
+--     tarjetones; ver 09b_t_articulos_no_pick.sql) se excluye de toda la
+--     medición. Logística no los pickea: el remito se arma por fuera del
+--     circuito, días después de la fecha comprometida (diag 29/10–01/12/2026:
+--     37 remitos, todos locales propios, 51% en término vs 82% del resto).
+--     Los remitos mixtos (estos ítems + mercadería) se siguen midiendo.
+--     Artículos por remito: BI_FACTURACION_LOGISTICA (como RO_SP_FILL_RATE).
+--     Un remito sin renglones en esa tabla NO se excluye.
+--     RS1 devuelve COMP_EXCL_NO_PICK = despachados del rango excluidos.
+--
 -- Nota: el tablero ya no coincide con la medida DAX EFICACIA DESPACHO de
 --   Power BI, que sigue contando DEMORADO en el denominador (decisión 27/11/2026).
 -- ============================================================
@@ -263,6 +274,47 @@ BEGIN
       AND ISNULL(suc.HABILITADO_CONT, 1) = 1   -- fuera: locales que no abrieron
     OPTION (RECOMPILE);   -- plan según @CANAL/@CLIENTE/@TIPO reales
 
+    -- ── Comprobantes 100% no pickeables (ver encabezado) ──────────────────
+    -- Se buscan los renglones de los remitos de #D en BI_FACTURACION_LOGISTICA
+    -- (acotado por fecha: el remito es anterior o igual a la guía). Un remito
+    -- es no pickeable si TODOS sus renglones matchean un patrón activo.
+    DECLARE @NP_DESDE DATE = DATEADD(DAY, -60,
+        ISNULL((SELECT MIN(CAST(FECHA_GUIA AS DATE)) FROM #D WHERE FECHA_GUIA IS NOT NULL), @MIN));
+
+    SELECT DISTINCT LTRIM(RTRIM(N_COMP)) COLLATE DATABASE_DEFAULT AS N_COMP
+    INTO #DN
+    FROM #D
+    WHERE N_COMP IS NOT NULL;
+    CREATE UNIQUE CLUSTERED INDEX IX_DN ON #DN (N_COMP);
+
+    SELECT LTRIM(RTRIM(f.N_COMP)) COLLATE DATABASE_DEFAULT AS N_COMP
+    INTO #NP
+    FROM dbo.BI_FACTURACION_LOGISTICA f
+    JOIN #DN dn ON dn.N_COMP = LTRIM(RTRIM(f.N_COMP)) COLLATE DATABASE_DEFAULT
+    OUTER APPLY (
+        SELECT TOP 1 1 AS NP
+        FROM dbo.RO_T_LOG_ARTICULOS_NO_PICK x
+        WHERE x.ACTIVO = 1
+          AND f.COD_ARTICU COLLATE Modern_Spanish_CI_AI LIKE x.PATRON COLLATE Modern_Spanish_CI_AI
+    ) a
+    WHERE f.FECHA_COMP >= @NP_DESDE
+    GROUP BY LTRIM(RTRIM(f.N_COMP))
+    HAVING MIN(ISNULL(a.NP, 0)) = 1;
+
+    -- Cuántos despachados del rango se excluyen (para mostrarlo en el front)
+    DECLARE @COMP_EXCL_NO_PICK INT = (
+        SELECT COUNT(DISTINCT d.N_COMP)
+        FROM #D d
+        JOIN #NP np ON np.N_COMP = LTRIM(RTRIM(d.N_COMP)) COLLATE DATABASE_DEFAULT
+        WHERE d.ESTADO_AJ IN ('EN TERMINO','FUERA DE PLAZO')
+          AND d.FECHA_GUIA >= @FECHA_DESDE AND d.FECHA_GUIA < @HASTA_EXCL);
+
+    DELETE d
+    FROM #D d
+    JOIN #NP np ON np.N_COMP = LTRIM(RTRIM(d.N_COMP)) COLLATE DATABASE_DEFAULT;
+
+    DROP TABLE #NP; DROP TABLE #DN;
+
     -- ── Despachados a nivel COMPROBANTE (una fila por N_COMP) ─────────────
     -- La tabla tiene una fila por pedido dentro del remito. Un remito con varios
     -- pedidos puede tener fechas comprometidas distintas, y entonces mezcla
@@ -316,7 +368,8 @@ BEGIN
         -- Ocultos en el front
         (SELECT COUNT(DISTINCT N_COMP) FROM #DEM)                                      AS COMP_VENCIDOS_SIN_DESP,
         (SELECT AVG(CAST(DIAS AS FLOAT)) FROM #DEM)                                    AS DIAS_PROM_VENCIDOS,
-        CAST(0.95 AS DECIMAL(5,2))                                                     AS META;
+        CAST(0.95 AS DECIMAL(5,2))                                                     AS META,
+        @COMP_EXCL_NO_PICK                                                             AS COMP_EXCL_NO_PICK;
 
     -- ── Result set 2: eficacia por canal ──────────────────────────────────
     SELECT
