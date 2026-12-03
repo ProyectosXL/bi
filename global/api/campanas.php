@@ -108,6 +108,55 @@ try {
         $cfg['dia_fin'] = $diaFin;
     }
 
+    // Verificar si existe una campaña publicada guardada en ppp/objetivos/campanas.php
+    // para el mes y año seleccionados. Si existe, alinear ventana de días y objetivos diarios.
+    $idCampanaGuardada = null;
+    try {
+        $rowsCampGuardada = $query("
+            SELECT TOP 1
+                c.id,
+                c.nombre,
+                DAY(c.fecha_desde) AS dia_inicio,
+                DAY(c.fecha_hasta) AS dia_fin,
+                CONVERT(varchar(10), c.fecha_desde, 120) AS fecha_desde,
+                CONVERT(varchar(10), c.fecha_hasta, 120) AS fecha_hasta,
+                CAST(c.porcentaje_campana AS FLOAT) AS porcentaje_campana
+            FROM sistemas.dbo.FP_ObjetivosCampana c WITH (NOLOCK)
+            WHERE c.mes = ?
+              AND c.anio = ?
+              AND c.estado = 'publicado'
+              AND EXISTS (
+                  SELECT 1
+                  FROM sistemas.dbo.FP_ObjetivosCampanaDetalle d WITH (NOLOCK)
+                  WHERE d.id_campana = c.id
+              )
+            ORDER BY c.id DESC
+        ", [$mes, $anioSel]);
+
+        if (!empty($rowsCampGuardada)) {
+            $cg = $rowsCampGuardada[0];
+            $idCampanaGuardada = (int)$cg['id'];
+            $diaInicio = (int)$cg['dia_inicio'];
+            $diaFin = (int)$cg['dia_fin'];
+            $cfg['dia_inicio'] = $diaInicio;
+            $cfg['dia_fin'] = $diaFin;
+            $cfg['origen_objetivos'] = 'campana_guardada';
+            $cfg['campana_guardada'] = [
+                'id'                 => $idCampanaGuardada,
+                'nombre'             => $cg['nombre'],
+                'fecha_desde'        => $cg['fecha_desde'],
+                'fecha_hasta'        => $cg['fecha_hasta'],
+                'porcentaje_campana' => (float)$cg['porcentaje_campana']
+            ];
+        } else {
+            $cfg['origen_objetivos'] = 'objetivos_generales';
+        }
+    } catch (Throwable $eCamp) {
+        // Fallback seguro a objetivos generales si la tabla de campañas no está disponible
+        $idCampanaGuardada = null;
+        $cfg['origen_objetivos'] = 'objetivos_generales';
+    }
+
     // Función para mapear días homólogos entre año seleccionado y año previo
     $getMapaHomologo = function($mes, $anio) {
         $mes = (int)$mes;
@@ -497,30 +546,61 @@ try {
     $rowsFactDiaPrev = $query($sqlFactDiaSuc, array_merge([$mes, $anioPrevio], $sucursalParams, $rubroParams));
 
     // Objetivos día a día para el año actual en el mes
-    $objSucClause = "";
-    $paramsObjDia = [$mes, $anioSel];
-    if ($sucursal !== null && $sucursal !== '' && $sucursal !== '%' && $sucursal !== 'Todas') {
-        if (strpos($sucursal, ',') !== false) {
-            $parts = array_map('intval', explode(',', $sucursal));
-            $ph = implode(',', array_fill(0, count($parts), '?'));
-            $objSucClause = "AND o.NRO_SUCURS IN ($ph)";
-            $paramsObjDia = array_merge($paramsObjDia, $parts);
-        } else {
-            $objSucClause = "AND o.NRO_SUCURS = ?";
-            $paramsObjDia[] = (int)$sucursal;
+    // Si existe campaña publicada en ppp/objetivos/campanas.php, tomar el detalle exacto guardado;
+    // de lo contrario mantener el fallback a BI_T_VENTAS_VS_OBJETIVOS_PROPIOS.
+    if ($idCampanaGuardada !== null) {
+        $objCampSucClause = "";
+        $paramsObjDia = [$idCampanaGuardada];
+        if ($sucursal !== null && $sucursal !== '' && $sucursal !== '%' && $sucursal !== 'Todas') {
+            if (strpos($sucursal, ',') !== false) {
+                $parts = array_map('intval', explode(',', $sucursal));
+                $ph = implode(',', array_fill(0, count($parts), '?'));
+                $objCampSucClause = "AND COALESCE(d.idTango, pv.idTango) IN ($ph)";
+                $paramsObjDia = array_merge($paramsObjDia, $parts);
+            } else {
+                $objCampSucClause = "AND COALESCE(d.idTango, pv.idTango) = ?";
+                $paramsObjDia[] = (int)$sucursal;
+            }
         }
+        $sqlObjDiaSuc = "
+            SELECT 
+                COALESCE(d.idTango, pv.idTango) as nro,
+                DAY(d.fecha) as dia,
+                ISNULL(SUM(CAST(d.importeCuota AS FLOAT)), 0) as objetivo
+            FROM sistemas.dbo.FP_ObjetivosCampanaDetalle d WITH (NOLOCK)
+            LEFT JOIN sistemas.dbo.PuntosDeVenta pv WITH (NOLOCK) ON pv.id = d.idPOS
+            WHERE d.id_campana = ?
+              AND COALESCE(d.idTango, pv.idTango) IS NOT NULL
+              {$objCampSucClause}
+            GROUP BY COALESCE(d.idTango, pv.idTango), DAY(d.fecha)
+        ";
+        $rowsObjDia = $query($sqlObjDiaSuc, $paramsObjDia);
+    } else {
+        $objSucClause = "";
+        $paramsObjDia = [$mes, $anioSel];
+        if ($sucursal !== null && $sucursal !== '' && $sucursal !== '%' && $sucursal !== 'Todas') {
+            if (strpos($sucursal, ',') !== false) {
+                $parts = array_map('intval', explode(',', $sucursal));
+                $ph = implode(',', array_fill(0, count($parts), '?'));
+                $objSucClause = "AND o.NRO_SUCURS IN ($ph)";
+                $paramsObjDia = array_merge($paramsObjDia, $parts);
+            } else {
+                $objSucClause = "AND o.NRO_SUCURS = ?";
+                $paramsObjDia[] = (int)$sucursal;
+            }
+        }
+        $sqlObjDiaSuc = "
+            SELECT 
+                o.NRO_SUCURS as nro,
+                DAY(o.FECHA) as dia,
+                ISNULL(SUM(o.IMPORTE_OBJ), 0) as objetivo
+            FROM dbo.BI_T_VENTAS_VS_OBJETIVOS_PROPIOS o
+            WHERE MONTH(o.FECHA) = ? AND YEAR(o.FECHA) = ?
+              {$objSucClause}
+            GROUP BY o.NRO_SUCURS, DAY(o.FECHA)
+        ";
+        $rowsObjDia = $query($sqlObjDiaSuc, $paramsObjDia);
     }
-    $sqlObjDiaSuc = "
-        SELECT 
-            o.NRO_SUCURS as nro,
-            DAY(o.FECHA) as dia,
-            ISNULL(SUM(o.IMPORTE_OBJ), 0) as objetivo
-        FROM dbo.BI_T_VENTAS_VS_OBJETIVOS_PROPIOS o
-        WHERE MONTH(o.FECHA) = ? AND YEAR(o.FECHA) = ?
-          {$objSucClause}
-        GROUP BY o.NRO_SUCURS, DAY(o.FECHA)
-    ";
-    $rowsObjDia = $query($sqlObjDiaSuc, $paramsObjDia);
 
     // Indexar por sucursal y día
     $matrizDiaSuc = [];
@@ -628,16 +708,30 @@ try {
         $stockTotalSuc[$n] = ($stockTotalSuc[$n] ?? 0) + (float)$st['stock'];
     }
 
-    // Objetivo del mes completo por sucursal
-    $sqlObjMes = "
-        SELECT 
-            o.NRO_SUCURS as nro,
-            ISNULL(SUM(o.IMPORTE_OBJ), 0) as obj_mes
-        FROM dbo.BI_T_VENTAS_VS_OBJETIVOS_PROPIOS o
-        WHERE MONTH(o.FECHA) = ? AND YEAR(o.FECHA) = ?
-        GROUP BY o.NRO_SUCURS
-    ";
-    $rowsObjMes = $query($sqlObjMes, [$mes, $anioSel]);
+    // Objetivo del mes completo por sucursal (alineado a campaña guardada si existe)
+    if ($idCampanaGuardada !== null) {
+        $sqlObjMes = "
+            SELECT 
+                COALESCE(d.idTango, pv.idTango) as nro,
+                ISNULL(SUM(CAST(d.importeCuota AS FLOAT)), 0) as obj_mes
+            FROM sistemas.dbo.FP_ObjetivosCampanaDetalle d WITH (NOLOCK)
+            LEFT JOIN sistemas.dbo.PuntosDeVenta pv WITH (NOLOCK) ON pv.id = d.idPOS
+            WHERE d.id_campana = ?
+              AND COALESCE(d.idTango, pv.idTango) IS NOT NULL
+            GROUP BY COALESCE(d.idTango, pv.idTango)
+        ";
+        $rowsObjMes = $query($sqlObjMes, [$idCampanaGuardada]);
+    } else {
+        $sqlObjMes = "
+            SELECT 
+                o.NRO_SUCURS as nro,
+                ISNULL(SUM(o.IMPORTE_OBJ), 0) as obj_mes
+            FROM dbo.BI_T_VENTAS_VS_OBJETIVOS_PROPIOS o
+            WHERE MONTH(o.FECHA) = ? AND YEAR(o.FECHA) = ?
+            GROUP BY o.NRO_SUCURS
+        ";
+        $rowsObjMes = $query($sqlObjMes, [$mes, $anioSel]);
+    }
     $objMesIndex = [];
     foreach ($rowsObjMes as $om) {
         $n = (int)$om['nro'];
